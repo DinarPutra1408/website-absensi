@@ -1,357 +1,328 @@
 ---
-import '../../global.css';
+import AppLayout from '../../layouts/AppLayout.astro';
 
 const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
 ---
 
-<!DOCTYPE html>
-<html lang="id" class="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard Sekretaris - MM Tandes Barat</title>
+<AppLayout
+  title="Panel Sekretaris · MM Tandes Barat"
+  role="sekretaris"
+  nama={sekretarisNama}
+  heading="Jadwal & Laporan"
+  subheading="Kelola jadwal kegiatan, kirim pengumuman, dan catat laporan pelaksanaan."
+>
+  <Fragment slot="hero-actions">
+    <button id="btnTambah" type="button" class="btn btn-primary">+ Tambah Kegiatan</button>
+  </Fragment>
 
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="apple-mobile-web-app-title" content="MM Tandes" />
-  
-  <script is:inline src="https://cdn.tailwindcss.com"></script>
-  <script is:inline>
-    tailwind.config = { darkMode: 'class' }
-    const savedTheme = localStorage.getItem('theme') || 'dark';
-    if (savedTheme === 'light') document.documentElement.classList.remove('dark');
-    else document.documentElement.classList.add('dark');
-  </script>
-</head>
-<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 min-h-screen p-4">
+  <div id="sekretarisDashboard" data-api={GOOGLE_API_URL} data-nama={sekretarisNama} class="space-y-4 sm:space-y-6">
 
-  <div class="max-w-7xl mx-auto" id="sekretarisDashboard" data-api={GOOGLE_API_URL} data-nama={sekretarisNama}>
-
-    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-5 mb-6 border-b border-slate-200 dark:border-slate-800">
-      <div>
-        <h1 class="text-xl md:text-2xl font-bold">Dashboard <span class="text-purple-600 dark:text-purple-400">Sekretaris</span></h1>
-        <p class="text-xs text-slate-500 mt-1">Halo, <b>{sekretarisNama}</b> — Kelola jadwal & pengumuman</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="themeToggleBtn" class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-lg hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm">🌙</button>
-        <a href="/" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded-xl shadow-md">Keluar</a>
-      </div>
-    </header>
-
-    <!-- View Toggle -->
-    <div class="flex gap-2 mb-4 flex-wrap">
-      <button id="btnViewCalendar" class="flex-1 min-w-[100px] py-2.5 bg-purple-500 text-white text-sm font-bold rounded-xl shadow-md">📅 Calendar</button>
-      <button id="btnViewList" class="flex-1 min-w-[100px] py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl">📋 Jadwal</button>
-      <button id="btnViewLaporan" class="flex-1 min-w-[100px] py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl">📝 Laporan</button>
-      <button id="btnTambah" class="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold rounded-xl shadow-md">+ Tambah</button>
+    <!-- TAB TAMPILAN -->
+    <div class="tabs" role="tablist">
+      <button id="btnViewCalendar" type="button" role="tab" aria-selected="true" class="tab tab-active">📅 Kalender</button>
+      <button id="btnViewList" type="button" role="tab" aria-selected="false" class="tab">📋 Jadwal</button>
+      <button id="btnViewLaporan" type="button" role="tab" aria-selected="false" class="tab">📝 Laporan</button>
     </div>
 
-    <!-- CALENDAR VIEW -->
-    <div id="calendarView" class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 mb-6">
-      <div class="flex items-center justify-between mb-4">
-        <button id="btnPrevMonth" class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-lg font-bold">‹</button>
-        <h2 id="calendarTitle" class="text-lg font-bold text-slate-900 dark:text-white">Juni 2026</h2>
-        <button id="btnNextMonth" class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-lg font-bold">›</button>
-      </div>
-      
-      <div class="flex flex-wrap gap-3 mb-3 text-[10px] font-bold">
-        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-rose-500/30"></span>Libur Nasional</span>
-        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-blue-500/30"></span>Hari Internasional</span>
-        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-300 dark:bg-slate-600"></span>Weekend</span>
-        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-purple-500"></span>Ada Kegiatan</span>
-        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-500"></span>Hari Ini</span>
+    <!-- KALENDER -->
+    <section id="calendarView" class="card card-body">
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <button id="btnPrevMonth" type="button" class="icon-btn" aria-label="Bulan sebelumnya">
+          <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+        </button>
+        <h2 id="calendarTitle" class="text-lg font-bold text-slate-900 dark:text-white">-</h2>
+        <button id="btnNextMonth" type="button" class="icon-btn" aria-label="Bulan berikutnya">
+          <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+        </button>
       </div>
 
-      <div class="grid grid-cols-7 gap-1 mb-2">
-        <div class="text-center text-[10px] font-bold text-slate-500 py-2">SEN</div>
-        <div class="text-center text-[10px] font-bold text-slate-500 py-2">SEL</div>
-        <div class="text-center text-[10px] font-bold text-slate-500 py-2">RAB</div>
-        <div class="text-center text-[10px] font-bold text-slate-500 py-2">KAM</div>
-        <div class="text-center text-[10px] font-bold text-slate-500 py-2">JUM</div>
-        <div class="text-center text-[10px] font-bold text-rose-500 py-2">SAB</div>
-        <div class="text-center text-[10px] font-bold text-rose-500 py-2">MIN</div>
+      <div class="mb-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+        <span class="flex items-center gap-1.5"><span class="size-3 rounded border border-emerald-500 bg-emerald-500/15"></span>Hari ini</span>
+        <span class="flex items-center gap-1.5"><span class="size-3 rounded border border-indigo-500/60 bg-indigo-500/10"></span>Ada kegiatan</span>
+        <span class="flex items-center gap-1.5"><span class="size-3 rounded border border-rose-400/60 bg-rose-500/10"></span>Libur nasional</span>
+        <span class="flex items-center gap-1.5"><span class="size-3 rounded border border-sky-400/60 bg-sky-500/10"></span>Hari internasional</span>
+        <span class="flex items-center gap-1.5"><span class="size-3 rounded border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800/50"></span>Akhir pekan</span>
+      </div>
+
+      <div class="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400">
+        <div class="py-1.5">SEN</div>
+        <div class="py-1.5">SEL</div>
+        <div class="py-1.5">RAB</div>
+        <div class="py-1.5">KAM</div>
+        <div class="py-1.5">JUM</div>
+        <div class="py-1.5 text-rose-500">SAB</div>
+        <div class="py-1.5 text-rose-500">MIN</div>
       </div>
       <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
-    </div>
+    </section>
 
-    <!-- LIST VIEW -->
-    <div id="listView" class="hidden space-y-3 mb-6"></div>
+    <!-- DAFTAR JADWAL -->
+    <div id="listView" class="hidden grid gap-3 sm:gap-4 lg:grid-cols-2"></div>
 
-    <!-- LAPORAN VIEW -->
-    <div id="laporanView" class="hidden space-y-4 mb-6">
-      <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-700">
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center text-xl">📝</div>
-            <div>
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">Laporan Pelaksanaan Kegiatan</h3>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">Validasi & perkembangan materi setelah acara</p>
-            </div>
+    <!-- LAPORAN -->
+    <div id="laporanView" class="hidden space-y-4">
+      <section class="card card-body">
+        <div class="flex items-center gap-3">
+          <div class="section-icon">📝</div>
+          <div>
+            <h2 class="section-title">Laporan Pelaksanaan Kegiatan</h2>
+            <p class="section-desc">Validasi & perkembangan materi setelah acara</p>
           </div>
         </div>
-        
-        <div class="flex gap-2 flex-wrap">
-          <button onclick="filterLaporan('semua')" class="filter-btn px-3 py-1.5 bg-purple-500 text-white text-xs font-bold rounded-lg" data-filter="semua">Semua</button>
-          <button onclick="filterLaporan('terlaksana')" class="filter-btn px-3 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg" data-filter="terlaksana">✅ Terlaksana</button>
-          <button onclick="filterLaporan('belum')" class="filter-btn px-3 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg" data-filter="belum">⏳ Belum</button>
-          <button onclick="filterLaporan('batal')" class="filter-btn px-3 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg" data-filter="batal">❌ Dibatalkan</button>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button type="button" onclick="filterLaporan('semua')" class="filter-btn chip chip-active" data-filter="semua">Semua</button>
+          <button type="button" onclick="filterLaporan('terlaksana')" class="filter-btn chip" data-filter="terlaksana">✅ Terlaksana</button>
+          <button type="button" onclick="filterLaporan('belum')" class="filter-btn chip" data-filter="belum">⏳ Belum</button>
+          <button type="button" onclick="filterLaporan('batal')" class="filter-btn chip" data-filter="batal">❌ Dibatalkan</button>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+        <div class="stat-card">
+          <span class="stat-accent bg-slate-400"></span>
+          <div class="stat-label">Total Kegiatan</div>
+          <div id="statTotal" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-accent bg-emerald-500"></span>
+          <div class="stat-label">Terlaksana</div>
+          <div id="statTerlaksana" class="stat-value text-emerald-600 dark:text-emerald-400">0</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-accent bg-amber-500"></span>
+          <div class="stat-label">Belum</div>
+          <div id="statBelum" class="stat-value text-amber-600 dark:text-amber-400">0</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-accent bg-rose-500"></span>
+          <div class="stat-label">Dibatalkan</div>
+          <div id="statBatal" class="stat-value text-rose-600 dark:text-rose-400">0</div>
         </div>
       </div>
-      
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div class="bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700">
-          <div class="text-[10px] font-bold text-slate-500 uppercase">Total Kegiatan</div>
-          <div id="statTotal" class="text-2xl font-black text-slate-900 dark:text-white mt-1">0</div>
-        </div>
-        <div class="bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-3 border border-emerald-200 dark:border-emerald-800">
-          <div class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Terlaksana</div>
-          <div id="statTerlaksana" class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">0</div>
-        </div>
-        <div class="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-3 border border-amber-200 dark:border-amber-800">
-          <div class="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">Belum</div>
-          <div id="statBelum" class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">0</div>
-        </div>
-        <div class="bg-rose-50 dark:bg-rose-900/20 rounded-xl p-3 border border-rose-200 dark:border-rose-800">
-          <div class="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase">Dibatalkan</div>
-          <div id="statBatal" class="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">0</div>
-        </div>
-      </div>
-      
-      <div id="laporanList" class="space-y-3"></div>
-    </div>
 
-    <!-- FORM MODAL -->
-    <div id="formModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
-        <div class="sticky top-0 bg-white dark:bg-slate-900 p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center z-10">
-          <h2 class="text-base font-bold" id="formTitle">Tambah Kegiatan Baru</h2>
-          <button id="btnTutupForm" class="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
-        </div>
-        
-        <form id="formKegiatan" class="p-4 space-y-3">
-          <input type="hidden" id="editRowNumber" value="">
-          
+      <div id="laporanList" class="grid gap-3 sm:gap-4 lg:grid-cols-2"></div>
+    </div>
+  </div>
+
+  <!-- MODAL FORM KEGIATAN -->
+  <div id="formModal" class="modal hidden">
+    <div class="modal-panel sm:max-w-2xl">
+      <div class="modal-header">
+        <h2 class="modal-title" id="formTitle">Tambah Kegiatan Baru</h2>
+        <button id="btnTutupForm" type="button" class="icon-btn-sm" aria-label="Tutup">✕</button>
+      </div>
+
+      <form id="formKegiatan">
+        <div class="modal-body">
+          <input type="hidden" id="editRowNumber" value="" />
+
           <div>
-            <label class="block text-xs font-bold mb-1">Judul Kegiatan <span class="text-rose-500">*</span></label>
-            <input type="text" id="inpJudulBesar" required placeholder="Contoh: PENGAJIAN MM DESA TANDES BARAT"
-              class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
+            <label class="label" for="inpJudulBesar">Judul Kegiatan <span class="text-rose-500">*</span></label>
+            <input type="text" id="inpJudulBesar" required placeholder="Contoh: PENGAJIAN MM DESA TANDES BARAT" class="input" />
           </div>
-          
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="label" for="inpTanggal">Tanggal Mulai <span class="text-rose-500">*</span></label>
+              <input type="date" id="inpTanggal" required class="input" />
+            </div>
+            <div>
+              <label class="label" for="inpTanggalSelesai">Tanggal Selesai <span class="font-normal text-slate-400">(opsional)</span></label>
+              <input type="date" id="inpTanggalSelesai" class="input" />
+            </div>
+          </div>
+
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold mb-1">Tanggal Mulai <span class="text-rose-500">*</span></label>
-              <input type="date" id="inpTanggal" required class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
+              <label class="label" for="inpJamMulai">Jam Mulai <span class="text-rose-500">*</span></label>
+              <input type="time" id="inpJamMulai" required class="input" />
             </div>
             <div>
-              <label class="block text-xs font-bold mb-1">Tanggal Selesai (opsional)</label>
-              <input type="date" id="inpTanggalSelesai" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
+              <label class="label" for="inpJamSelesai">Jam Selesai</label>
+              <input type="time" id="inpJamSelesai" class="input" />
             </div>
           </div>
-          
-          <div class="grid grid-cols-2 gap-3">
+
+          <div class="grid gap-3 sm:grid-cols-2">
             <div>
-              <label class="block text-xs font-bold mb-1">Jam Mulai <span class="text-rose-500">*</span></label>
-              <input type="time" id="inpJamMulai" required class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
+              <label class="label" for="inpMC">MC / Moderator</label>
+              <input type="text" id="inpMC" placeholder="Contoh: Kelompok Wonorejo" class="input" />
             </div>
             <div>
-              <label class="block text-xs font-bold mb-1">Jam Selesai</label>
-              <input type="time" id="inpJamSelesai" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
+              <label class="label" for="inpTempat">Tempat</label>
+              <input type="text" id="inpTempat" placeholder="Contoh: Masjid Wonorejo" class="input" />
             </div>
           </div>
-          
+
           <div>
-            <label class="block text-xs font-bold mb-1">MC / Moderator</label>
-            <input type="text" id="inpMC" placeholder="Contoh: Kelompok Wonorejo" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
+            <label class="label" for="inpPeserta">Peserta</label>
+            <input type="text" id="inpPeserta" placeholder="Contoh: SELURUH MUDA MUDI (Usia SMA Keatas)" class="input" />
           </div>
-          
-          <div>
-            <label class="block text-xs font-bold mb-1">Tempat</label>
-            <input type="text" id="inpTempat" placeholder="Contoh: Masjid Wonorejo" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
-          </div>
-          
-          <div>
-            <label class="block text-xs font-bold mb-1">Peserta</label>
-            <input type="text" id="inpPeserta" placeholder="Contoh: SELURUH MUDA MUDI (Usia SMA Keatas)" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
-          </div>
-          
-          <!-- 🔥 ASSIGNED USERS & PRIORITAS -->
-          <div class="border-t border-slate-200 dark:border-slate-700 pt-3 space-y-3">
-            <!-- Prioritas -->
+
+          <!-- PRIORITAS & PENERIMA -->
+          <div class="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-800">
             <div>
-              <label class="block text-xs font-bold mb-2">🎯 Prioritas Pengumuman</label>
+              <span class="label">🎯 Prioritas Pengumuman</span>
               <div class="grid grid-cols-3 gap-2">
                 <label class="cursor-pointer">
-                  <input type="radio" name="prioritas" value="Normal" class="hidden peer" checked>
-                  <div class="p-2 border-2 border-slate-200 dark:border-slate-700 rounded-lg text-center peer-checked:border-blue-500 peer-checked:bg-blue-50 dark:peer-checked:bg-blue-900/20 transition-all">
-                    <div class="text-lg">📌</div>
-                    <div class="text-[10px] font-bold text-slate-700 dark:text-slate-300">Normal</div>
+                  <input type="radio" name="prioritas" value="Normal" class="peer sr-only" checked />
+                  <div class="choice peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500/40 dark:peer-checked:bg-indigo-500/10 dark:peer-checked:text-indigo-300">
+                    <span class="text-lg">📌</span>Normal
                   </div>
                 </label>
                 <label class="cursor-pointer">
-                  <input type="radio" name="prioritas" value="Penting" class="hidden peer">
-                  <div class="p-2 border-2 border-slate-200 dark:border-slate-700 rounded-lg text-center peer-checked:border-amber-500 peer-checked:bg-amber-50 dark:peer-checked:bg-amber-900/20 transition-all">
-                    <div class="text-lg">⚠️</div>
-                    <div class="text-[10px] font-bold text-slate-700 dark:text-slate-300">Penting</div>
+                  <input type="radio" name="prioritas" value="Penting" class="peer sr-only" />
+                  <div class="choice peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500/40 dark:peer-checked:bg-amber-500/10 dark:peer-checked:text-amber-300">
+                    <span class="text-lg">⚠️</span>Penting
                   </div>
                 </label>
                 <label class="cursor-pointer">
-                  <input type="radio" name="prioritas" value="Urgent" class="hidden peer">
-                  <div class="p-2 border-2 border-slate-200 dark:border-slate-700 rounded-lg text-center peer-checked:border-rose-500 peer-checked:bg-rose-50 dark:peer-checked:bg-rose-900/20 transition-all">
-                    <div class="text-lg">🚨</div>
-                    <div class="text-[10px] font-bold text-slate-700 dark:text-slate-300">Urgent</div>
+                  <input type="radio" name="prioritas" value="Urgent" class="peer sr-only" />
+                  <div class="choice peer-checked:border-rose-500 peer-checked:bg-rose-50 peer-checked:text-rose-700 peer-focus-visible:ring-2 peer-focus-visible:ring-rose-500/40 dark:peer-checked:bg-rose-500/10 dark:peer-checked:text-rose-300">
+                    <span class="text-lg">🚨</span>Urgent
                   </div>
                 </label>
               </div>
             </div>
-            
-            <!-- Assign ke User -->
+
             <div>
-              <label class="block text-xs font-bold mb-2">👥 Assign ke User</label>
-              <div class="grid grid-cols-2 gap-2 mb-3">
+              <span class="label">👥 Kirim ke</span>
+              <div class="grid grid-cols-2 gap-2">
                 <label class="cursor-pointer">
-                  <input type="radio" name="assignType" value="general" class="hidden peer" checked>
-                  <div class="p-3 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-center peer-checked:border-blue-500 peer-checked:bg-blue-50 dark:peer-checked:bg-blue-900/20 transition-all">
-                    <div class="text-xl mb-1">🌐</div>
-                    <div class="text-xs font-bold text-slate-700 dark:text-slate-300">Semua User</div>
+                  <input type="radio" name="assignType" value="general" class="peer sr-only" checked />
+                  <div class="choice peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500/40 dark:peer-checked:bg-indigo-500/10 dark:peer-checked:text-indigo-300">
+                    <span class="text-lg">🌐</span>Semua User
                   </div>
                 </label>
                 <label class="cursor-pointer">
-                  <input type="radio" name="assignType" value="specific" class="hidden peer">
-                  <div class="p-3 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-center peer-checked:border-purple-500 peer-checked:bg-purple-50 dark:peer-checked:bg-purple-900/20 transition-all">
-                    <div class="text-xl mb-1">👥</div>
-                    <div class="text-xs font-bold text-slate-700 dark:text-slate-300">Pilih User</div>
+                  <input type="radio" name="assignType" value="specific" class="peer sr-only" />
+                  <div class="choice peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500/40 dark:peer-checked:bg-indigo-500/10 dark:peer-checked:text-indigo-300">
+                    <span class="text-lg">👥</span>Pilih User
                   </div>
                 </label>
               </div>
-              
-              <!-- Search User Section -->
-              <div id="searchUserSection" class="hidden">
-                <div class="relative mb-2">
-                  <input type="text" id="searchUserInput" placeholder="Cari nama atau ID user..." 
-                    class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm pl-10"
-                    oninput="searchUsers(this.value)">
-                  <svg class="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                  </svg>
+
+              <div id="searchUserSection" class="mt-3 hidden space-y-2">
+                <div class="relative">
+                  <svg class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                  <input type="text" id="searchUserInput" placeholder="Cari nama atau ID user..." class="input pl-10" autocomplete="off" oninput="searchUsers(this.value)" />
                 </div>
-                
-                <div id="selectedUsersList" class="flex flex-wrap gap-2 mb-2"></div>
-                <div id="searchResults" class="max-h-48 overflow-y-auto space-y-1 border border-slate-200 dark:border-slate-700 rounded-xl p-2"></div>
+                <div id="selectedUsersList" class="flex flex-wrap gap-2 empty:hidden"></div>
+                <div id="searchResults" class="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-2 empty:hidden dark:border-slate-800"></div>
               </div>
             </div>
           </div>
-          
-          <div class="border-t border-slate-200 dark:border-slate-700 pt-3">
-            <div class="flex items-center justify-between mb-2">
-              <label class="text-xs font-bold">📋 Agenda Kegiatan (bisa lebih dari 1)</label>
-              <button type="button" id="btnAddSesi" class="px-3 py-1 bg-purple-500 hover:bg-purple-600 text-white text-xs font-bold rounded-lg">+ Tambah Agenda</button>
+
+          <!-- AGENDA -->
+          <div class="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div class="flex items-center justify-between gap-2">
+              <span class="label mb-0">📋 Agenda Kegiatan</span>
+              <button type="button" id="btnAddSesi" class="btn btn-sm btn-secondary">+ Tambah Agenda</button>
             </div>
             <div id="sesiContainer" class="space-y-2"></div>
-            <p class="text-[10px] text-slate-400 mt-1">💡 Contoh: Tausiyah, Games, Ramah Tamah, Doa Bersama, dll</p>
+            <p class="form-hint">Bisa lebih dari satu. Contoh: Tausiyah, Games, Ramah Tamah, Doa Bersama.</p>
           </div>
-          
-          <div>
-            <label class="block text-xs font-bold mb-1">Deskripsi / Catatan</label>
-            <textarea id="inpDeskripsi" rows="2" placeholder="Info tambahan..." class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"></textarea>
-          </div>
-          
-          <div class="flex gap-2 pt-2">
-            <button type="submit" id="btnSubmit" class="flex-1 py-3 bg-purple-500 hover:bg-purple-600 text-white font-bold rounded-xl text-sm">💾 Simpan Kegiatan</button>
-            <button type="button" id="btnBatal" class="hidden px-4 py-3 bg-slate-200 dark:bg-slate-700 font-bold rounded-xl text-sm">Batal</button>
-          </div>
-        </form>
-      </div>
-    </div>
 
-    <!-- LAPORAN MODAL -->
-    <div id="laporanModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
-        <div class="sticky top-0 bg-gradient-to-r from-amber-500 to-orange-500 p-4 rounded-t-2xl flex justify-between items-center z-10">
-          <div class="flex items-center gap-2">
-            <span class="text-2xl">📝</span>
-            <h2 class="text-base font-bold text-white">Laporan Pelaksanaan Kegiatan</h2>
-          </div>
-          <button onclick="document.getElementById('laporanModal').classList.add('hidden'); document.getElementById('laporanModal').classList.remove('flex');" class="w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white font-bold">✕</button>
-        </div>
-        
-        <div class="p-4 space-y-4">
-          <input type="hidden" id="laporanRowNumber" value="">
-          
-          <div class="bg-slate-50 dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700">
-            <div class="text-[10px] font-bold text-slate-500 uppercase mb-1">Kegiatan</div>
-            <div id="laporanJudul" class="text-sm font-bold text-purple-600 dark:text-purple-400"></div>
-            <div id="laporanTanggal" class="text-xs text-slate-500 mt-1"></div>
-          </div>
-          
           <div>
-            <label class="block text-xs font-bold mb-2">✅ Status Pelaksanaan <span class="text-rose-500">*</span></label>
-            <div class="grid grid-cols-3 gap-2">
-              <label class="cursor-pointer">
-                <input type="radio" name="statusPelaksanaan" value="Terlaksana" class="hidden peer" checked>
-                <div class="p-3 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-center peer-checked:border-emerald-500 peer-checked:bg-emerald-50 dark:peer-checked:bg-emerald-900/20 transition-all">
-                  <div class="text-2xl mb-1">✅</div>
-                  <div class="text-xs font-bold text-slate-700 dark:text-slate-300">Terlaksana</div>
-                </div>
-              </label>
-              <label class="cursor-pointer">
-                <input type="radio" name="statusPelaksanaan" value="Ditunda" class="hidden peer">
-                <div class="p-3 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-center peer-checked:border-amber-500 peer-checked:bg-amber-50 dark:peer-checked:bg-amber-900/20 transition-all">
-                  <div class="text-2xl mb-1">⏸️</div>
-                  <div class="text-xs font-bold text-slate-700 dark:text-slate-300">Ditunda</div>
-                </div>
-              </label>
-              <label class="cursor-pointer">
-                <input type="radio" name="statusPelaksanaan" value="Dibatalkan" class="hidden peer">
-                <div class="p-3 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-center peer-checked:border-rose-500 peer-checked:bg-rose-50 dark:peer-checked:bg-rose-900/20 transition-all">
-                  <div class="text-2xl mb-1">❌</div>
-                  <div class="text-xs font-bold text-slate-700 dark:text-slate-300">Dibatalkan</div>
-                </div>
-              </label>
-            </div>
-          </div>
-          
-          <div>
-            <label class="block text-xs font-bold mb-1">👥 Jumlah Hadir (orang)</label>
-            <input type="number" id="inpJumlahHadir" min="0" placeholder="Contoh: 45" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"/>
-          </div>
-          
-          <div>
-            <label class="block text-xs font-bold mb-1">📖 Perkembangan Materi <span class="text-rose-500">*</span></label>
-            <textarea id="inpLaporanMateri" rows="5" placeholder="Tuliskan ringkasan materi yang dibahas..." class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"></textarea>
-          </div>
-          
-          <div>
-            <label class="block text-xs font-bold mb-1">📋 Catatan Pelaksanaan / Kendala</label>
-            <textarea id="inpCatatanPelaksanaan" rows="3" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"></textarea>
-          </div>
-          
-          <div>
-            <label class="block text-xs font-bold mb-1">💡 Saran</label>
-            <textarea id="inpSaran" rows="2" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm"></textarea>
-          </div>
-          
-          <div class="flex gap-2 pt-2">
-            <button type="button" id="btnSimpanLaporan" class="flex-1 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl text-sm shadow-md">💾 Simpan Laporan</button>
+            <label class="label" for="inpDeskripsi">Deskripsi / Catatan</label>
+            <textarea id="inpDeskripsi" rows="2" placeholder="Info tambahan..." class="input"></textarea>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- DETAIL LAPORAN MODAL -->
-    <div id="detailLaporanModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
-        <div class="sticky top-0 bg-gradient-to-r from-indigo-500 to-purple-500 p-4 rounded-t-2xl flex justify-between items-center z-10">
-          <div class="flex items-center gap-2">
-            <span class="text-2xl">📄</span>
-            <h2 class="text-base font-bold text-white">Detail Laporan Kegiatan</h2>
-          </div>
-          <button onclick="document.getElementById('detailLaporanModal').classList.add('hidden'); document.getElementById('detailLaporanModal').classList.remove('flex');" class="w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white font-bold">✕</button>
+        <div class="modal-footer">
+          <button type="button" id="btnBatal" class="btn btn-secondary hidden">Batal Edit</button>
+          <button type="submit" id="btnSubmit" class="btn btn-primary flex-1">💾 Simpan Kegiatan</button>
         </div>
-        <div id="detailLaporanContent" class="p-4"></div>
-      </div>
+      </form>
     </div>
-
   </div>
+
+  <!-- MODAL LAPORAN -->
+  <div id="laporanModal" class="modal hidden">
+    <div class="modal-panel sm:max-w-2xl">
+      <div class="modal-header">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">📝</span>
+          <h2 class="modal-title">Laporan Pelaksanaan</h2>
+        </div>
+        <button type="button" onclick="document.getElementById('laporanModal').classList.add('hidden'); document.getElementById('laporanModal').classList.remove('flex');" class="icon-btn-sm" aria-label="Tutup">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <input type="hidden" id="laporanRowNumber" value="" />
+
+        <div class="surface-muted p-3">
+          <div class="text-[11px] font-bold tracking-wide text-slate-500 uppercase">Kegiatan</div>
+          <div id="laporanJudul" class="text-sm font-bold text-indigo-600 dark:text-indigo-400"></div>
+          <div id="laporanTanggal" class="mt-1 text-xs text-slate-500 dark:text-slate-400"></div>
+        </div>
+
+        <div>
+          <span class="label">Status Pelaksanaan <span class="text-rose-500">*</span></span>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="statusPelaksanaan" value="Terlaksana" class="peer sr-only" checked />
+              <div class="choice peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40 dark:peer-checked:bg-emerald-500/10 dark:peer-checked:text-emerald-300">
+                <span class="text-xl">✅</span>Terlaksana
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="statusPelaksanaan" value="Ditunda" class="peer sr-only" />
+              <div class="choice peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500/40 dark:peer-checked:bg-amber-500/10 dark:peer-checked:text-amber-300">
+                <span class="text-xl">⏸️</span>Ditunda
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="statusPelaksanaan" value="Dibatalkan" class="peer sr-only" />
+              <div class="choice peer-checked:border-rose-500 peer-checked:bg-rose-50 peer-checked:text-rose-700 peer-focus-visible:ring-2 peer-focus-visible:ring-rose-500/40 dark:peer-checked:bg-rose-500/10 dark:peer-checked:text-rose-300">
+                <span class="text-xl">❌</span>Dibatalkan
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="label" for="inpJumlahHadir">👥 Jumlah Hadir (orang)</label>
+          <input type="number" id="inpJumlahHadir" min="0" inputmode="numeric" placeholder="Contoh: 45" class="input" />
+        </div>
+
+        <div>
+          <label class="label" for="inpLaporanMateri">📖 Perkembangan Materi <span class="text-rose-500">*</span></label>
+          <textarea id="inpLaporanMateri" rows="5" placeholder="Tuliskan ringkasan materi yang dibahas..." class="input"></textarea>
+        </div>
+
+        <div>
+          <label class="label" for="inpCatatanPelaksanaan">📋 Catatan Pelaksanaan / Kendala</label>
+          <textarea id="inpCatatanPelaksanaan" rows="3" class="input"></textarea>
+        </div>
+
+        <div>
+          <label class="label" for="inpSaran">💡 Saran</label>
+          <textarea id="inpSaran" rows="2" class="input"></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btnSimpanLaporan" class="btn btn-primary btn-block">💾 Simpan Laporan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL LAPORAN -->
+  <div id="detailLaporanModal" class="modal hidden">
+    <div class="modal-panel sm:max-w-xl">
+      <div class="modal-header">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">📄</span>
+          <h2 class="modal-title">Detail Laporan</h2>
+        </div>
+        <button type="button" onclick="document.getElementById('detailLaporanModal').classList.add('hidden'); document.getElementById('detailLaporanModal').classList.remove('flex');" class="icon-btn-sm" aria-label="Tutup">✕</button>
+      </div>
+      <div id="detailLaporanContent" class="modal-body"></div>
+    </div>
+  </div>
+
 
   <script is:inline>
     const API_URL = document.getElementById('sekretarisDashboard')?.getAttribute('data-api') || '';
@@ -411,36 +382,23 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       return null;
     }
 
-    const htmlEl = document.documentElement;
-    const themeBtn = document.getElementById('themeToggleBtn');
-    if (themeBtn) {
-      themeBtn.innerText = htmlEl.classList.contains('dark') ? '🌙' : '☀️';
-      themeBtn.addEventListener('click', function() {
-        const isDark = htmlEl.classList.toggle('dark');
-        localStorage.setItem('theme', isDark ? 'dark' : 'light');
-        themeBtn.innerText = isDark ? '🌙' : '☀️';
-      });
-    }
-
     function setActiveTab(activeId) {
       ['calendarView', 'listView', 'laporanView'].forEach(id => {
         document.getElementById(id).classList.add('hidden');
       });
       document.getElementById(activeId).classList.remove('hidden');
-      
-      ['btnViewCalendar', 'btnViewList', 'btnViewLaporan'].forEach(id => {
-        document.getElementById(id).className = 'flex-1 min-w-[100px] py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl';
-      });
-      
+
       const activeBtn = {
         'calendarView': 'btnViewCalendar',
         'listView': 'btnViewList',
         'laporanView': 'btnViewLaporan'
       }[activeId];
-      
-      if (activeBtn) {
-        document.getElementById(activeBtn).className = 'flex-1 min-w-[100px] py-2.5 bg-purple-500 text-white text-sm font-bold rounded-xl shadow-md';
-      }
+
+      ['btnViewCalendar', 'btnViewList', 'btnViewLaporan'].forEach(id => {
+        const btn = document.getElementById(id);
+        btn.className = id === activeBtn ? 'tab tab-active' : 'tab';
+        btn.setAttribute('aria-selected', id === activeBtn ? 'true' : 'false');
+      });
     }
 
     document.getElementById('btnViewCalendar')?.addEventListener('click', () => setActiveTab('calendarView'));
@@ -497,25 +455,23 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       }).filter(u => !selectedUsers.find(su => su.ID_User === u.ID_User));
 
       if (filtered.length === 0) {
-        resultsDiv.innerHTML = '<div class="text-center text-slate-400 text-sm py-2">Tidak ada user ditemukan</div>';
+        resultsDiv.innerHTML = '<div class="py-3 text-center text-sm text-slate-400">Tidak ada user ditemukan</div>';
         return;
       }
 
       resultsDiv.innerHTML = filtered.map(u => `
-        <div class="flex items-center justify-between p-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-purple-500 transition-colors cursor-pointer" onclick="selectUser('${u.ID_User}', '${(u.Nama || u.nama || '').replace(/'/g, "\\'")}')">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-xs">
+        <button type="button" class="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2 text-left transition-colors hover:border-indigo-400 dark:border-slate-800 dark:bg-slate-950/50 dark:hover:border-indigo-500" onclick="selectUser('${u.ID_User}', '${(u.Nama || u.nama || '').replace(/'/g, "\\'")}')">
+          <span class="flex min-w-0 items-center gap-2">
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 text-xs font-bold text-white">
               ${(u.Nama || u.nama || 'U').charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <div class="text-sm font-bold text-slate-900 dark:text-white">${u.Nama || u.nama}</div>
-              <div class="text-xs text-slate-500">ID: ${u.ID_User || u.id_user || u.ID}</div>
-            </div>
-          </div>
-          <button class="px-2 py-1 bg-purple-500 hover:bg-purple-600 text-white text-xs font-bold rounded transition-colors">
-            + Pilih
-          </button>
-        </div>
+            </span>
+            <span class="min-w-0">
+              <span class="block truncate text-sm font-semibold text-slate-900 dark:text-white">${u.Nama || u.nama}</span>
+              <span class="block text-xs text-slate-500">ID: ${u.ID_User || u.id_user || u.ID}</span>
+            </span>
+          </span>
+          <span class="badge badge-indigo shrink-0">+ Pilih</span>
+        </button>
       `).join('');
     }
 
@@ -541,10 +497,10 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       }
 
       container.innerHTML = selectedUsers.map(u => `
-        <div class="flex items-center gap-1 px-2 py-1 bg-purple-500/10 border border-purple-500/30 rounded-lg text-xs">
-          <span class="font-semibold text-purple-600 dark:text-purple-400">${u.Nama}</span>
-          <button onclick="removeUser('${u.ID_User}')" class="text-rose-500 hover:text-rose-600 font-bold">✕</button>
-        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 py-1 pr-1 pl-3 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+          ${u.Nama}
+          <button type="button" onclick="removeUser('${u.ID_User}')" class="flex size-5 items-center justify-center rounded-full text-rose-500 hover:bg-rose-500/15" aria-label="Hapus">✕</button>
+        </span>
       `).join('');
     }
 
@@ -602,6 +558,19 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       return `https://wa.me/?text=${encodeURIComponent(generateTextWA(k))}`;
     }
 
+    function renderSesiList(k) {
+      let sesiList = [];
+      try { sesiList = JSON.parse(k.Sesi_JSON || '[]'); } catch (e) {}
+      if (!sesiList.length) return '';
+      return '<div class="mt-3 space-y-1.5">' + sesiList.map((s, i) =>
+        `<div class="rounded-lg border-l-2 border-indigo-500 bg-indigo-50 px-3 py-2 text-xs dark:bg-indigo-500/10">
+          <div class="font-bold text-indigo-600 dark:text-indigo-300">Agenda ${i + 1} · ${s.waktu || '-'}</div>
+          <div class="text-slate-700 dark:text-slate-300">📋 ${s.materi || '-'}</div>
+          ${s.pengajar ? `<div class="text-[11px] text-slate-500 dark:text-slate-400">▸ PIC: ${s.pengajar}</div>` : ''}
+        </div>`
+      ).join('') + '</div>';
+    }
+
     function renderCalendar() {
       const grid = document.getElementById('calendarGrid');
       const title = document.getElementById('calendarTitle');
@@ -621,7 +590,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       today.setHours(0,0,0,0);
 
       for (let i = 0; i < startDay; i++) {
-        grid.innerHTML += '<div class="aspect-square"></div>';
+        grid.innerHTML += '<div></div>';
       }
 
       for (let d = 1; d <= daysInMonth; d++) {
@@ -633,7 +602,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
         const isLiburNasional = liburInfo && liburInfo.tipe === 'nasional';
         const isLiburInternasional = liburInfo && liburInfo.tipe === 'internasional';
         const isToday = date.getTime() === today.getTime();
-        
+
         const kegiatanHariIni = allKegiatan.filter(k => {
           const tglMulai = new Date(k.Tanggal);
           const tglSelesai = k.Tanggal_Selesai ? new Date(k.Tanggal_Selesai) : tglMulai;
@@ -642,32 +611,43 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
           return date >= tglMulai && date <= tglSelesai;
         });
 
-        let cellClass = 'aspect-square p-1 rounded-lg border text-xs flex flex-col items-start justify-start cursor-pointer transition-all hover:scale-105 ';
-        
-        if (isToday) cellClass += 'bg-emerald-500/20 border-emerald-500 ';
-        else if (isLiburNasional) cellClass += 'bg-rose-500/20 border-rose-400 ';
-        else if (isLiburInternasional) cellClass += 'bg-blue-500/20 border-blue-400 ';
-        else if (isWeekend) cellClass += 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600 ';
-        else if (kegiatanHariIni.length > 0) cellClass += 'bg-purple-500/20 border-purple-500 ';
-        else cellClass += 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 ';
+        let cellClass = 'flex min-h-12 flex-col items-start justify-start overflow-hidden rounded-lg border p-1 text-left text-xs transition-all hover:ring-2 hover:ring-indigo-500/40 sm:min-h-20 sm:p-1.5 lg:min-h-24 ';
 
-        let cellContent = `<div class="font-bold ${isToday ? 'text-emerald-600' : isLiburNasional ? 'text-rose-600' : isLiburInternasional ? 'text-blue-600' : 'text-slate-700 dark:text-slate-300'}">${d}</div>`;
-        
+        if (isToday) cellClass += 'bg-emerald-500/15 border-emerald-500 ';
+        else if (isLiburNasional) cellClass += 'bg-rose-500/10 border-rose-400/60 ';
+        else if (isLiburInternasional) cellClass += 'bg-sky-500/10 border-sky-400/60 ';
+        else if (kegiatanHariIni.length > 0) cellClass += 'bg-indigo-500/10 border-indigo-500/60 ';
+        else if (isWeekend) cellClass += 'bg-slate-100 border-slate-200 dark:bg-slate-800/50 dark:border-slate-800 ';
+        else cellClass += 'bg-white border-slate-200 dark:bg-slate-950/40 dark:border-slate-800 ';
+
+        const numColor = isToday ? 'text-emerald-600 dark:text-emerald-400'
+          : isLiburNasional ? 'text-rose-600 dark:text-rose-400'
+          : isLiburInternasional ? 'text-sky-600 dark:text-sky-400'
+          : 'text-slate-700 dark:text-slate-300';
+        let cellContent = `<div class="font-bold ${numColor}">${d}</div>`;
+
+        // Layar lebar: tampilkan nama libur & judul kegiatan
         if (liburInfo) {
-          const shortName = liburInfo.nama.length > 15 ? liburInfo.nama.substring(0, 15) + '...' : liburInfo.nama;
-          cellContent += `<div class="text-[8px] ${isLiburNasional ? 'text-rose-600' : 'text-blue-600'} font-bold mt-0.5 leading-tight">${shortName}</div>`;
-        }
-        
-        kegiatanHariIni.slice(0, 2).forEach(k => {
-          const shortTitle = (k.Judul_Besar || '').substring(0, 15);
-          cellContent += `<div class="text-[8px] bg-purple-500 text-white px-1 rounded mt-0.5 truncate w-full leading-tight">${shortTitle}</div>`;
-        });
-        
-        if (kegiatanHariIni.length > 2) {
-          cellContent += `<div class="text-[8px] text-purple-600 font-bold">+${kegiatanHariIni.length - 2}</div>`;
+          cellContent += `<div class="mt-0.5 hidden w-full truncate text-[10px] leading-tight font-semibold sm:block ${isLiburNasional ? 'text-rose-600 dark:text-rose-400' : 'text-sky-600 dark:text-sky-400'}">${liburInfo.nama}</div>`;
         }
 
-        grid.innerHTML += `<div class="${cellClass}" onclick="showDateDetail('${dateStr}')">${cellContent}</div>`;
+        kegiatanHariIni.slice(0, 2).forEach(k => {
+          cellContent += `<div class="mt-0.5 hidden w-full truncate rounded bg-indigo-500 px-1 text-[10px] leading-4 font-semibold text-white sm:block">${k.Judul_Besar || ''}</div>`;
+        });
+
+        if (kegiatanHariIni.length > 2) {
+          cellContent += `<div class="hidden text-[10px] font-bold text-indigo-600 sm:block dark:text-indigo-400">+${kegiatanHariIni.length - 2} lagi</div>`;
+        }
+
+        // HP: cukup titik penanda supaya sel tetap rapi
+        if (kegiatanHariIni.length > 0 || liburInfo) {
+          cellContent += '<div class="mt-auto flex gap-0.5 sm:hidden">' +
+            (liburInfo ? `<span class="size-1.5 rounded-full ${isLiburNasional ? 'bg-rose-500' : 'bg-sky-500'}"></span>` : '') +
+            kegiatanHariIni.slice(0, 3).map(() => '<span class="size-1.5 rounded-full bg-indigo-500"></span>').join('') +
+          '</div>';
+        }
+
+        grid.innerHTML += `<button type="button" class="${cellClass}" onclick="showDateDetail('${dateStr}')">${cellContent}</button>`;
       }
     }
 
@@ -689,64 +669,58 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       const liburInfo = getLiburInfo(dateStr);
       const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
 
-      let html = `<div class="p-4"><h3 class="font-bold text-base mb-1">${dateDisplay}</h3>`;
-      
+      let html = '';
+
       if (liburInfo) {
-        const badgeColor = liburInfo.tipe === 'nasional' ? 'bg-rose-500/20 text-rose-600 border-rose-500/30' : 'bg-blue-500/20 text-blue-600 border-blue-500/30';
-        const tipeLabel = liburInfo.tipe === 'nasional' ? '🇮 Libur Nasional' : '🌍 Hari Internasional';
-        html += `<div class="mb-2 p-2 ${badgeColor} border rounded-lg">
-          <div class="text-[10px] font-bold uppercase">${tipeLabel}</div>
+        const isNasional = liburInfo.tipe === 'nasional';
+        html += `<div class="rounded-xl border p-3 ${isNasional ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300' : 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300'}">
+          <div class="text-[11px] font-bold tracking-wide uppercase">${isNasional ? '🇮🇩 Libur Nasional' : '🌍 Hari Internasional'}</div>
           <div class="text-sm font-bold">${liburInfo.nama}</div>
         </div>`;
       } else if (isWeekend) {
-        html += '<div class="text-xs text-slate-500 font-bold mb-2">📅 Weekend</div>';
+        html += '<div><span class="badge badge-slate">📅 Akhir pekan</span></div>';
       }
 
       if (kegiatan.length === 0) {
-        html += '<div class="text-sm text-slate-400 text-center py-4">Tidak ada kegiatan</div>';
+        html += '<div class="empty-state py-6"><div class="text-2xl">🗓️</div><p>Tidak ada kegiatan di tanggal ini</p></div>';
       } else {
         kegiatan.forEach(k => {
-          let sesiHTML = '';
-          try {
-            const sesiList = JSON.parse(k.Sesi_JSON || '[]');
-            if (sesiList.length > 0) {
-              sesiHTML = '<div class="mt-2 space-y-1">' + sesiList.map((s, i) => 
-                `<div class="text-[11px] bg-purple-50 dark:bg-purple-900/20 p-2 rounded border-l-2 border-purple-500">
-                  <div class="font-bold text-purple-600">Agenda ${i+1}: ${s.waktu || '-'}</div>
-                  <div class="text-slate-700 dark:text-slate-300">📋 ${s.materi || '-'}</div>
-                  ${s.pengajar ? `<div class="text-slate-500 text-[10px]">▸ PIC: ${s.pengajar}</div>` : ''}
-                </div>`
-              ).join('') + '</div>';
-            }
-          } catch(e) {}
-
+          const sesiHTML = renderSesiList(k);
           const urlKetua = generateWAUrlKetua(k);
           const urlGrup = generateWAUrlGrup(k);
 
-          html += `<div class="mt-3 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-xl border border-purple-200 dark:border-purple-800">
-            <div class="font-bold text-sm text-slate-900 dark:text-white">${k.Judul_Besar}</div>
-            <div class="text-[11px] text-slate-500 mt-1">🕐 ${formatTime(k.Jam_Mulai) || '-'}${k.Jam_Selesai ? ' - ' + formatTime(k.Jam_Selesai) : ''}</div>
-            ${k.MC ? `<div class="text-[11px] text-slate-500">🎤 MC/Moderator: ${k.MC}</div>` : ''}
-            ${k.Tempat ? `<div class="text-[11px] text-slate-500">📍 ${k.Tempat}</div>` : ''}
-            ${sesiHTML}
-            <div class="grid grid-cols-2 gap-2 mt-2">
-              <a href="${urlKetua}" target="_blank" class="py-1.5 bg-green-500/10 text-green-600 hover:bg-green-500 hover:text-white text-[10px] font-bold rounded-md text-center">📱 Ketua</a>
-              <a href="${urlGrup}" target="_blank" class="py-1.5 bg-blue-500/10 text-blue-600 hover:bg-blue-500 hover:text-white text-[10px] font-bold rounded-md text-center">📢 Grup</a>
+          html += `<div class="surface-muted p-4">
+            <div class="font-bold text-slate-900 dark:text-white">${k.Judul_Besar}</div>
+            <div class="mt-1 space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <div>🕐 ${formatTime(k.Jam_Mulai) || '-'}${k.Jam_Selesai ? ' - ' + formatTime(k.Jam_Selesai) : ''}</div>
+              ${k.MC ? `<div>🎤 MC/Moderator: ${k.MC}</div>` : ''}
+              ${k.Tempat ? `<div>📍 ${k.Tempat}</div>` : ''}
             </div>
-            <button onclick="openLaporanModal(${k.Row}, '${(k.Judul_Besar||'').replace(/'/g,"\\'")}')" class="w-full py-1.5 mt-2 bg-amber-500/10 text-amber-600 hover:bg-amber-500 hover:text-white text-[10px] font-bold rounded-md">📝 Input Laporan</button>
+            ${sesiHTML}
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <a href="${urlKetua}" target="_blank" rel="noopener" class="btn btn-sm btn-whatsapp">📱 Ke Ketua</a>
+              <a href="${urlGrup}" target="_blank" rel="noopener" class="btn btn-sm btn-secondary">📢 Ke Grup</a>
+            </div>
+            <button type="button" onclick="this.closest('.modal').remove(); openLaporanModal(${k.Row}, '${(k.Judul_Besar||'').replace(/'/g,"\\'")}')" class="btn btn-sm btn-warning btn-block mt-2">📝 Input Laporan</button>
           </div>`;
         });
       }
 
-      html += '</div>';
-      
       const modal = document.createElement('div');
-      modal.className = 'fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4';
-      modal.innerHTML = `<div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[80vh] overflow-y-auto">${html}
-        <div class="p-3 border-t border-slate-200 dark:border-slate-700">
-          <button onclick="this.closest('.fixed').remove()" class="w-full py-2 bg-slate-200 dark:bg-slate-700 font-bold rounded-xl text-sm">Tutup</button>
+      modal.className = 'modal flex z-[60]';
+      modal.innerHTML = `<div class="modal-panel">
+        <div class="modal-header">
+          <h3 class="modal-title">${dateDisplay}</h3>
+          <button type="button" class="icon-btn-sm" data-close aria-label="Tutup">✕</button>
+        </div>
+        <div class="modal-body">${html}</div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-block" data-close>Tutup</button>
         </div>
       </div>`;
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal || e.target.closest('[data-close]')) modal.remove();
+      });
       document.body.appendChild(modal);
     };
 
@@ -756,7 +730,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       today.setHours(0,0,0,0);
 
       if (allKegiatan.length === 0) {
-        container.innerHTML = '<div class="bg-white dark:bg-slate-800 rounded-2xl p-8 text-center text-slate-400">Belum ada kegiatan</div>';
+        container.innerHTML = '<div class="card empty-state lg:col-span-2"><div class="text-3xl">🗓️</div><p>Belum ada kegiatan</p></div>';
         return;
       }
 
@@ -766,62 +740,47 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
         const diffDays = Math.ceil((tglObj - today) / (1000*60*60*24));
         
         let badge = '';
-        if (isPast) badge = '<span class="px-2 py-0.5 bg-slate-500/10 text-slate-500 text-[10px] font-bold rounded-full">Lampau</span>';
-        else if (diffDays === 0) badge = '<span class="px-2 py-0.5 bg-rose-500/20 text-rose-500 text-[10px] font-bold rounded-full animate-pulse">Hari Ini!</span>';
-        else if (diffDays <= 7) badge = `<span class="px-2 py-0.5 bg-amber-500/20 text-amber-600 text-[10px] font-bold rounded-full">H-${diffDays}</span>`;
-        else badge = `<span class="px-2 py-0.5 bg-emerald-500/20 text-emerald-600 text-[10px] font-bold rounded-full">H-${diffDays}</span>`;
+        if (isPast) badge = '<span class="badge badge-slate">Lampau</span>';
+        else if (diffDays === 0) badge = '<span class="badge badge-rose animate-pulse">Hari Ini!</span>';
+        else if (diffDays <= 7) badge = `<span class="badge badge-amber">H-${diffDays}</span>`;
+        else badge = `<span class="badge badge-emerald">H-${diffDays}</span>`;
 
         // 🔥 Prioritas badge
         let prioritasBadge = '';
         if (k.Prioritas === 'Penting') {
-          prioritasBadge = '<span class="px-2 py-0.5 bg-amber-500/20 text-amber-600 text-[10px] font-bold rounded-full">⚠️ Penting</span>';
+          prioritasBadge = '<span class="badge badge-amber">⚠️ Penting</span>';
         } else if (k.Prioritas === 'Urgent') {
-          prioritasBadge = '<span class="px-2 py-0.5 bg-rose-500/20 text-rose-600 text-[10px] font-bold rounded-full animate-pulse">🚨 Urgent</span>';
+          prioritasBadge = '<span class="badge badge-rose">🚨 Urgent</span>';
         }
 
         const tglStr = tglObj.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
         const tglSelesaiStr = k.Tanggal_Selesai ? new Date(k.Tanggal_Selesai).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
         const dateRange = tglSelesaiStr ? `${tglStr} - ${tglSelesaiStr}` : tglStr;
 
-        let sesiHTML = '';
-        try {
-          const sesiList = JSON.parse(k.Sesi_JSON || '[]');
-          if (sesiList.length > 0) {
-            sesiHTML = '<div class="mt-2 space-y-1">' + sesiList.map((s, i) => 
-              `<div class="text-[11px] bg-purple-50 dark:bg-purple-900/20 p-2 rounded border-l-2 border-purple-500">
-                <div class="font-bold text-purple-600">Agenda ${i+1}: ${s.waktu || '-'}</div>
-                <div class="text-slate-700 dark:text-slate-300">📋 ${s.materi || '-'}</div>
-                ${s.pengajar ? `<div class="text-slate-500 text-[10px]">▸ PIC: ${s.pengajar}</div>` : ''}
-              </div>`
-            ).join('') + '</div>';
-          }
-        } catch(e) {}
-
+        const sesiHTML = renderSesiList(k);
         const urlKetua = generateWAUrlKetua(k);
         const urlGrup = generateWAUrlGrup(k);
 
-        return `<div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-700 ${isPast ? 'opacity-60' : ''}">
-          <div class="flex justify-between items-start gap-3">
-            <div class="flex-1">
-              <div class="flex items-center gap-2 flex-wrap mb-1">
-                <h3 class="font-bold text-sm text-slate-900 dark:text-white">${k.Judul_Besar || '-'}</h3>
-                ${badge}
-                ${prioritasBadge}
-              </div>
-              <div class="text-xs text-slate-500 space-y-0.5">
-                <div>🗓️ ${dateRange} • 🕐 ${formatTime(k.Jam_Mulai) || '-'}${k.Jam_Selesai ? ' - ' + formatTime(k.Jam_Selesai) : ''}</div>
-                ${k.MC ? `<div>🎤 MC/Moderator: ${k.MC}</div>` : ''}
-                ${k.Tempat ? `<div>📍 ${k.Tempat}</div>` : ''}
-                ${k.Peserta ? `<div>👥 ${k.Peserta}</div>` : ''}
-              </div>
-              ${sesiHTML}
-              ${k.Deskripsi ? `<div class="mt-2 text-xs text-slate-400 italic">${k.Deskripsi}</div>` : ''}
-            </div>
-            <div class="flex flex-col gap-1 shrink-0">
-              <a href="${urlKetua}" target="_blank" class="px-3 py-1.5 bg-green-500/10 text-green-600 hover:bg-green-500 hover:text-white text-[10px] font-bold rounded-md text-center">📱 Ketua</a>
-              <a href="${urlGrup}" target="_blank" class="px-3 py-1.5 bg-blue-500/10 text-blue-600 hover:bg-blue-500 hover:text-white text-[10px] font-bold rounded-md text-center">📢 Grup</a>
-              <button onclick="editKegiatan(${k.Row})" class="px-3 py-1.5 bg-amber-500/10 text-amber-600 hover:bg-amber-500 hover:text-white text-[10px] font-bold rounded-md">✏️</button>
-              <button onclick="hapusKegiatan(${k.Row},'${(k.Judul_Besar||'').replace(/'/g,"\\'")}')" class="px-3 py-1.5 bg-rose-500/10 text-rose-600 hover:bg-rose-500 hover:text-white text-[10px] font-bold rounded-md">🗑️</button>
+        return `<div class="card card-body flex flex-col ${isPast ? 'opacity-60' : ''}">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-bold text-slate-900 dark:text-white">${k.Judul_Besar || '-'}</h3>
+            ${badge}
+            ${prioritasBadge}
+          </div>
+          <div class="mt-1.5 space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <div>🗓️ ${dateRange} • 🕐 ${formatTime(k.Jam_Mulai) || '-'}${k.Jam_Selesai ? ' - ' + formatTime(k.Jam_Selesai) : ''}</div>
+            ${k.MC ? `<div>🎤 MC/Moderator: ${k.MC}</div>` : ''}
+            ${k.Tempat ? `<div>📍 ${k.Tempat}</div>` : ''}
+            ${k.Peserta ? `<div>👥 ${k.Peserta}</div>` : ''}
+          </div>
+          ${sesiHTML}
+          ${k.Deskripsi ? `<div class="mt-2 text-xs text-slate-400 italic">${k.Deskripsi}</div>` : ''}
+          <div class="mt-auto pt-4">
+            <div class="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3 sm:grid-cols-4 dark:border-slate-800">
+              <a href="${urlKetua}" target="_blank" rel="noopener" class="btn btn-sm btn-whatsapp">📱 Ke Ketua</a>
+              <a href="${urlGrup}" target="_blank" rel="noopener" class="btn btn-sm btn-secondary">📢 Ke Grup</a>
+              <button type="button" onclick="editKegiatan(${k.Row})" class="btn btn-sm btn-secondary">✏️ Edit</button>
+              <button type="button" onclick="hapusKegiatan(${k.Row},'${(k.Judul_Besar||'').replace(/'/g,"\\'")}')" class="btn btn-sm btn-danger-soft">🗑️ Hapus</button>
             </div>
           </div>
         </div>`;
@@ -848,7 +807,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       else if (currentLaporanFilter === 'batal') filtered = allKegiatan.filter(k => k.Status_Pelaksanaan === 'Dibatalkan' || k.Status_Pelaksanaan === 'Ditunda');
       
       if (filtered.length === 0) {
-        container.innerHTML = '<div class="bg-white dark:bg-slate-800 rounded-2xl p-8 text-center text-slate-400"><div class="text-5xl mb-3">📭</div><p class="font-bold">Belum ada laporan</p></div>';
+        container.innerHTML = '<div class="card empty-state lg:col-span-2"><div class="text-3xl">📭</div><p class="font-semibold">Belum ada laporan</p></div>';
         return;
       }
       
@@ -857,28 +816,28 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
         const tglStr = tglObj.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
         
         let statusBadge = '', statusClass = '', statusIcon = '';
-        if (k.Status_Pelaksanaan === 'Terlaksana') { statusBadge = 'Terlaksana'; statusClass = 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'; statusIcon = '✅'; }
-        else if (k.Status_Pelaksanaan === 'Dibatalkan') { statusBadge = 'Dibatalkan'; statusClass = 'bg-rose-500/10 text-rose-600 border-rose-500/30'; statusIcon = '❌'; }
-        else if (k.Status_Pelaksanaan === 'Ditunda') { statusBadge = 'Ditunda'; statusClass = 'bg-amber-500/10 text-amber-600 border-amber-500/30'; statusIcon = '⏸️'; }
-        else { statusBadge = 'Belum Dilaporkan'; statusClass = 'bg-slate-500/10 text-slate-600 border-slate-500/30'; statusIcon = '⏳'; }
-        
+        if (k.Status_Pelaksanaan === 'Terlaksana') { statusBadge = 'Terlaksana'; statusClass = 'badge-emerald'; statusIcon = '✅'; }
+        else if (k.Status_Pelaksanaan === 'Dibatalkan') { statusBadge = 'Dibatalkan'; statusClass = 'badge-rose'; statusIcon = '❌'; }
+        else if (k.Status_Pelaksanaan === 'Ditunda') { statusBadge = 'Ditunda'; statusClass = 'badge-amber'; statusIcon = '⏸️'; }
+        else { statusBadge = 'Belum Dilaporkan'; statusClass = 'badge-slate'; statusIcon = '⏳'; }
+
         const laporanPreview = k.Laporan_Materi ? (k.Laporan_Materi.length > 100 ? k.Laporan_Materi.substring(0, 100) + '...' : k.Laporan_Materi) : '<span class="italic text-slate-400">Belum ada laporan</span>';
         const hasReport = k.Status_Pelaksanaan === 'Terlaksana' || k.Status_Pelaksanaan === 'Dibatalkan' || k.Status_Pelaksanaan === 'Ditunda';
-        
+
         return `
-          <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-700">
-            <div class="flex items-center gap-2 flex-wrap mb-1">
-              <h3 class="font-bold text-sm text-slate-900 dark:text-white">${k.Judul_Besar || '-'}</h3>
-              <span class="px-2 py-0.5 border rounded-full text-[10px] font-bold ${statusClass}">${statusIcon} ${statusBadge}</span>
+          <div class="card card-body flex flex-col">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-bold text-slate-900 dark:text-white">${k.Judul_Besar || '-'}</h3>
+              <span class="badge ${statusClass}">${statusIcon} ${statusBadge}</span>
             </div>
-            <div class="text-xs text-slate-500">🗓️ ${tglStr}</div>
-            <div class="bg-slate-50 dark:bg-slate-900/40 rounded-lg p-3 mt-2 border-l-4 border-purple-500">
-              <div class="text-[10px] font-bold text-purple-600 uppercase mb-1">📖 Perkembangan Materi</div>
-              <div class="text-xs text-slate-700 dark:text-slate-300">${laporanPreview}</div>
+            <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">🗓️ ${tglStr}</div>
+            <div class="surface-muted mt-3 border-l-4 border-l-indigo-500 p-3">
+              <div class="mb-1 text-[11px] font-bold tracking-wide text-indigo-600 uppercase dark:text-indigo-400">📖 Perkembangan Materi</div>
+              <div class="text-sm text-slate-700 dark:text-slate-300">${laporanPreview}</div>
             </div>
-            <div class="flex gap-2 mt-3">
-              <button onclick="showDetailLaporan(${k.Row})" class="flex-1 py-2 bg-indigo-500/10 text-indigo-600 hover:bg-indigo-500 hover:text-white text-xs font-bold rounded-lg">📄 Detail</button>
-              <button onclick="openLaporanModal(${k.Row}, '${(k.Judul_Besar||'').replace(/'/g,"\\'")}')" class="flex-1 py-2 ${hasReport ? 'bg-amber-500/10 text-amber-600' : 'bg-emerald-500 text-white'} text-xs font-bold rounded-lg">${hasReport ? '✏️ Edit' : '📝 Input'}</button>
+            <div class="mt-auto grid grid-cols-2 gap-2 pt-3">
+              <button type="button" onclick="showDetailLaporan(${k.Row})" class="btn btn-sm btn-secondary">📄 Detail</button>
+              <button type="button" onclick="openLaporanModal(${k.Row}, '${(k.Judul_Besar||'').replace(/'/g,"\\'")}')" class="btn btn-sm ${hasReport ? 'btn-warning' : 'btn-success'}">${hasReport ? '✏️ Edit' : '📝 Input'}</button>
             </div>
           </div>
         `;
@@ -888,9 +847,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
     window.filterLaporan = function(filter) {
       currentLaporanFilter = filter;
       document.querySelectorAll('.filter-btn').forEach(btn => {
-        btn.className = btn.dataset.filter === filter 
-          ? 'filter-btn px-3 py-1.5 bg-purple-500 text-white text-xs font-bold rounded-lg'
-          : 'filter-btn px-3 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg';
+        btn.className = btn.dataset.filter === filter ? 'filter-btn chip chip-active' : 'filter-btn chip';
       });
       renderLaporanView();
     };
@@ -902,26 +859,26 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       const tglStr = new Date(k.Tanggal).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
       
       let statusBadge = '', statusClass = '';
-      if (k.Status_Pelaksanaan === 'Terlaksana') { statusBadge = '✅ Terlaksana'; statusClass = 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'; }
-      else if (k.Status_Pelaksanaan === 'Dibatalkan') { statusBadge = '❌ Dibatalkan'; statusClass = 'bg-rose-500/10 text-rose-600 border-rose-500/30'; }
-      else if (k.Status_Pelaksanaan === 'Ditunda') { statusBadge = '⏸️ Ditunda'; statusClass = 'bg-amber-500/10 text-amber-600 border-amber-500/30'; }
-      else { statusBadge = '⏳ Belum Dilaporkan'; statusClass = 'bg-slate-500/10 text-slate-600 border-slate-500/30'; }
-      
+      if (k.Status_Pelaksanaan === 'Terlaksana') { statusBadge = '✅ Terlaksana'; statusClass = 'badge-emerald'; }
+      else if (k.Status_Pelaksanaan === 'Dibatalkan') { statusBadge = '❌ Dibatalkan'; statusClass = 'badge-rose'; }
+      else if (k.Status_Pelaksanaan === 'Ditunda') { statusBadge = '⏸️ Ditunda'; statusClass = 'badge-amber'; }
+      else { statusBadge = '⏳ Belum Dilaporkan'; statusClass = 'badge-slate'; }
+
       const html = `
-        <div class="space-y-4">
-          <div class="bg-slate-50 dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
-            <h3 class="font-bold text-lg text-slate-900 dark:text-white mb-2">${k.Judul_Besar || '-'}</h3>
-            <div class="text-sm text-slate-600 dark:text-slate-400 space-y-1">
+        <div class="space-y-3">
+          <div class="surface-muted p-4">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">${k.Judul_Besar || '-'}</h3>
+            <div class="mt-1 space-y-0.5 text-sm text-slate-600 dark:text-slate-400">
               <div>🗓️ ${tglStr}</div>
               <div>🕐 ${formatTime(k.Jam_Mulai) || '-'}${k.Jam_Selesai ? ' - ' + formatTime(k.Jam_Selesai) : ''} WIB</div>
               ${k.Tempat ? `<div>📍 ${k.Tempat}</div>` : ''}
             </div>
-            <div class="mt-3"><span class="inline-block px-3 py-1 border rounded-full text-xs font-bold ${statusClass}">${statusBadge}</span></div>
+            <div class="mt-3"><span class="badge ${statusClass}">${statusBadge}</span></div>
           </div>
-          ${k.Laporan_Materi ? `<div class="bg-purple-50 dark:bg-purple-900/20 rounded-xl p-4 border border-purple-200 dark:border-purple-800"><div class="text-xs font-bold text-purple-600 uppercase mb-2">📖 Perkembangan Materi</div><div class="text-sm whitespace-pre-wrap">${k.Laporan_Materi}</div></div>` : ''}
-          ${k.Catatan_Pelaksanaan ? `<div class="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-4 border border-amber-200 dark:border-amber-800"><div class="text-xs font-bold text-amber-600 uppercase mb-2">📋 Catatan</div><div class="text-sm whitespace-pre-wrap">${k.Catatan_Pelaksanaan}</div></div>` : ''}
-          ${k.Saran ? `<div class="bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-4 border border-emerald-200 dark:border-emerald-800"><div class="text-xs font-bold text-emerald-600 uppercase mb-2">💡 Saran</div><div class="text-sm whitespace-pre-wrap">${k.Saran}</div></div>` : ''}
-          <button onclick="openLaporanModal(${k.Row}, '${(k.Judul_Besar||'').replace(/'/g,"\\'")}')" class="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-xl text-sm">✏️ Edit Laporan</button>
+          ${k.Laporan_Materi ? `<div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-500/30 dark:bg-indigo-500/10"><div class="mb-2 text-xs font-bold text-indigo-600 uppercase dark:text-indigo-300">📖 Perkembangan Materi</div><div class="text-sm whitespace-pre-wrap">${k.Laporan_Materi}</div></div>` : ''}
+          ${k.Catatan_Pelaksanaan ? `<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"><div class="mb-2 text-xs font-bold text-amber-600 uppercase dark:text-amber-300">📋 Catatan</div><div class="text-sm whitespace-pre-wrap">${k.Catatan_Pelaksanaan}</div></div>` : ''}
+          ${k.Saran ? `<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10"><div class="mb-2 text-xs font-bold text-emerald-600 uppercase dark:text-emerald-300">💡 Saran</div><div class="text-sm whitespace-pre-wrap">${k.Saran}</div></div>` : ''}
+          <button type="button" onclick="document.getElementById('detailLaporanModal').classList.add('hidden'); document.getElementById('detailLaporanModal').classList.remove('flex'); openLaporanModal(${k.Row}, '${(k.Judul_Besar||'').replace(/'/g,"\\'")}')" class="btn btn-warning btn-block">✏️ Edit Laporan</button>
         </div>
       `;
       
@@ -951,24 +908,31 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       document.getElementById('searchUserSection').classList.add('hidden');
     }
 
-    document.getElementById('btnAddSesi')?.addEventListener('click', () => {
+    function escAttr(v) {
+      return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+
+    function tambahSesiEl(s) {
+      s = s || {};
       sesiCounter++;
       const div = document.createElement('div');
-      div.className = 'p-3 bg-purple-50 dark:bg-purple-900/20 rounded-xl border border-purple-200 dark:border-purple-800 relative';
+      div.className = 'surface-muted space-y-2 p-3';
       div.dataset.sesiId = sesiCounter;
       div.innerHTML = `
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-purple-600">Agenda #${sesiCounter}</span>
-          <button type="button" onclick="this.closest('[data-sesi-id]').remove()" class="w-6 h-6 flex items-center justify-center rounded-full bg-rose-500/10 text-rose-500 text-xs font-bold">✕</button>
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">Agenda #${sesiCounter}</span>
+          <button type="button" onclick="this.closest('[data-sesi-id]').remove()" class="icon-btn-sm text-rose-500" aria-label="Hapus agenda">✕</button>
         </div>
         <div class="grid grid-cols-3 gap-2">
-          <input type="text" class="sesi-waktu w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs" placeholder="19:30-20:00"/>
-          <input type="text" class="sesi-materi w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs col-span-2" placeholder="Nama Agenda"/>
-          <input type="text" class="sesi-pengajar w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs col-span-3" placeholder="PIC / Pengisi (opsional)"/>
+          <input type="text" class="sesi-waktu input" value="${escAttr(s.waktu)}" placeholder="19:30-20:00"/>
+          <input type="text" class="sesi-materi input col-span-2" value="${escAttr(s.materi)}" placeholder="Nama agenda"/>
+          <input type="text" class="sesi-pengajar input col-span-3" value="${escAttr(s.pengajar)}" placeholder="PIC / Pengisi (opsional)"/>
         </div>
       `;
       sesiContainer.appendChild(div);
-    });
+    }
+
+    document.getElementById('btnAddSesi')?.addEventListener('click', () => tambahSesiEl());
 
     btnBatal?.addEventListener('click', resetForm);
 
@@ -1087,24 +1051,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       sesiCounter = 0;
       try {
         const sesiList = JSON.parse(k.Sesi_JSON || '[]');
-        sesiList.forEach(s => {
-          sesiCounter++;
-          const div = document.createElement('div');
-          div.className = 'p-3 bg-purple-50 dark:bg-purple-900/20 rounded-xl border border-purple-200 dark:border-purple-800 relative';
-          div.dataset.sesiId = sesiCounter;
-          div.innerHTML = `
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-purple-600">Agenda #${sesiCounter}</span>
-              <button type="button" onclick="this.closest('[data-sesi-id]').remove()" class="w-6 h-6 flex items-center justify-center rounded-full bg-rose-500/10 text-rose-500 text-xs font-bold">✕</button>
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              <input type="text" class="sesi-waktu w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs" value="${s.waktu || ''}" placeholder="Waktu"/>
-              <input type="text" class="sesi-materi w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs col-span-2" value="${s.materi || ''}" placeholder="Agenda"/>
-              <input type="text" class="sesi-pengajar w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs col-span-3" value="${s.pengajar || ''}" placeholder="PIC"/>
-            </div>
-          `;
-          sesiContainer.appendChild(div);
-        });
+        sesiList.forEach(s => tambahSesiEl(s));
       } catch(e) {}
       
       formTitle.textContent = 'Edit Kegiatan';
@@ -1196,7 +1143,8 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       }
     }
 
+    // Tampilkan kalender kosong dulu supaya halaman tidak blank selama data dimuat
+    renderCalendar();
     loadKegiatan();
   </script>
-</body>
-</html>
+</AppLayout>

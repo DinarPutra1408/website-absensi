@@ -1,216 +1,193 @@
 ---
-import '../../global.css';
+import AppLayout from '../../layouts/AppLayout.astro';
 
 const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 const ketuaNama = Astro.url.searchParams.get('nama') || 'Ketua';
 const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
 ---
 
-<!DOCTYPE html>
-<html lang="id" class="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard Ketua - {ketuaKelompok} | MM Tandes Barat</title>
+<AppLayout
+  title={`Panel Ketua · ${ketuaKelompok || 'Kelompok'} · MM Tandes Barat`}
+  role="ketua"
+  nama={ketuaNama}
+  roleNote={ketuaKelompok}
+  heading={`Kelompok ${ketuaKelompok || '-'}`}
+  subheading="Pantau kehadiran dan kelola data anggota kelompokmu."
+>
+  <Fragment slot="hero-actions">
+    <button id="btnRefresh" type="button" class="btn btn-secondary">
+      <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+      Refresh
+    </button>
+    <button id="btnBukaTambah" type="button" class="btn btn-primary">+ Tambah Anggota</button>
+  </Fragment>
 
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="MM Tandes" />
-  <link rel="apple-touch-icon" href="/pwa-192x192.png" />
+  <div id="ketuaDashboard" data-api={GOOGLE_API_URL} data-kelompok={ketuaKelompok} data-nama={ketuaNama} class="space-y-4 sm:space-y-6">
 
-  <script is:inline src="https://cdn.tailwindcss.com"></script>
-  <script is:inline>
-    tailwind.config = { darkMode: 'class' }
-    const savedTheme = localStorage.getItem('theme') || 'dark';
-    if (savedTheme === 'light') document.documentElement.classList.remove('dark');
-    else document.documentElement.classList.add('dark');
-  </script>
-</head>
-<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 min-h-screen p-4 transition-colors duration-300">
-
-  <div class="max-w-6xl mx-auto" id="ketuaDashboard" data-api={GOOGLE_API_URL} data-kelompok={ketuaKelompok} data-nama={ketuaNama}>
-
-    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-5 mb-6 border-b border-slate-200 dark:border-slate-800">
-      <div>
-        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboard <span class="text-amber-600 dark:text-amber-400">Ketua Kelompok</span></h1>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Kelompok: <b class="text-amber-600 dark:text-amber-400">{ketuaKelompok}</b> | Halo, {ketuaNama}</p>
+    <!-- STATISTIK -->
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+      <div class="stat-card">
+        <span class="stat-accent bg-slate-400"></span>
+        <div class="stat-label">Total Anggota</div>
+        <div id="statTotalAnggota" class="stat-value">-</div>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="themeToggleBtn" class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-lg hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm transition-all">🌙</button>
-        <a href="/" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded-xl shadow-md transition-all">Keluar</a>
+      <div class="stat-card">
+        <span class="stat-accent bg-emerald-500"></span>
+        <div class="stat-label">Hadir Hari Ini</div>
+        <div id="statHadir" class="stat-value text-emerald-600 dark:text-emerald-400">-</div>
       </div>
-    </header>
-
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 rounded-2xl shadow-sm">
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Total Anggota</div>
-        <div id="statTotalAnggota" class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">-</div>
+      <div class="stat-card">
+        <span class="stat-accent bg-amber-500"></span>
+        <div class="stat-label">Izin</div>
+        <div id="statIzin" class="stat-value text-amber-600 dark:text-amber-400">-</div>
       </div>
-      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 rounded-2xl shadow-sm relative overflow-hidden">
-        <div class="absolute left-0 top-0 h-full w-1 bg-emerald-500"></div>
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Hadir Hari Ini</div>
-        <div id="statHadir" class="text-2xl md:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">-</div>
-      </div>
-      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 rounded-2xl shadow-sm relative overflow-hidden">
-        <div class="absolute left-0 top-0 h-full w-1 bg-amber-500"></div>
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Izin</div>
-        <div id="statIzin" class="text-2xl md:text-3xl font-extrabold text-amber-600 dark:text-amber-400">-</div>
-      </div>
-      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 rounded-2xl shadow-sm relative overflow-hidden">
-        <div class="absolute left-0 top-0 h-full w-1 bg-blue-500"></div>
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Kehadiran</div>
-        <div id="statPersen" class="text-2xl md:text-3xl font-extrabold text-blue-600 dark:text-blue-400">-</div>
+      <div class="stat-card">
+        <span class="stat-accent bg-indigo-500"></span>
+        <div class="stat-label">Kehadiran</div>
+        <div id="statPersen" class="stat-value text-indigo-600 dark:text-indigo-400">-</div>
       </div>
     </div>
 
-    <div class="mb-6">
-      <div class="relative">
-        <input 
-          type="text" 
-          id="searchInput" 
-          placeholder="🔍 Cari nama anggota..." 
-          class="w-full p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm outline-none focus:ring-2 focus:ring-amber-500 shadow-sm"
-        />
-        <div id="searchResultCount" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hidden"></div>
+    <!-- DAFTAR ANGGOTA -->
+    <section class="card overflow-hidden">
+      <div class="card-header">
+        <div>
+          <h2 class="section-title">Daftar Anggota</h2>
+          <p class="section-desc">Kelola data anggota kelompok {ketuaKelompok}</p>
+        </div>
+        <div class="w-full sm:w-72">
+          <div class="relative">
+            <svg class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            <input type="text" id="searchInput" placeholder="Cari nama atau ID..." class="input pr-20 pl-10" autocomplete="off" />
+            <div id="searchResultCount" class="absolute top-1/2 right-3.5 hidden -translate-y-1/2 text-xs font-semibold text-slate-400"></div>
+          </div>
+          <div id="searchInfo" class="mt-1.5 hidden text-xs text-slate-500 dark:text-slate-400">
+            Menampilkan <span id="searchShowing" class="font-bold text-indigo-600 dark:text-indigo-400"></span> dari <span id="searchTotal" class="font-bold"></span> anggota
+          </div>
+        </div>
       </div>
-      <div id="searchInfo" class="mt-2 text-xs text-slate-500 hidden">
-        Menampilkan <span id="searchShowing" class="font-bold text-amber-600"></span> dari <span id="searchTotal" class="font-bold"></span> anggota
-      </div>
-    </div>
 
-    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm overflow-hidden">
-      <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="border-l-4 border-amber-500 pl-3">
-          <h2 class="text-sm font-bold text-slate-900 dark:text-white">Daftar Anggota {ketuaKelompok}</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Kelola data anggota kelompok Anda</p>
-        </div>
-        <div class="flex items-center gap-2 self-end sm:self-center">
-          <button id="btnBukaTambah" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shadow-sm transition-all flex items-center gap-1">
-            ➕ Tambah Anggota
-          </button>
-          <button id="btnRefresh" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg transition-all flex items-center gap-1">
-            🔄 Refresh
-          </button>
-        </div>
-      </div>
-      
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase">
+      <div class="table-wrap">
+        <table class="table table-stack">
+          <thead>
             <tr>
-              <th class="p-3 text-left">No</th>
-              <th class="p-3 text-left">ID</th>
-              <th class="p-3 text-left">Nama</th>
-              <th class="p-3 text-left">Gender</th>
-              <th class="p-3 text-center">Status</th>
-              <th class="p-3 text-right">Total Hadir</th>
-              <th class="p-3 text-center">Aksi</th>
+              <th>No</th>
+              <th>ID</th>
+              <th>Nama</th>
+              <th>Gender</th>
+              <th class="text-center">Status</th>
+              <th class="text-right">Total Hadir</th>
+              <th class="text-center">Aksi</th>
             </tr>
           </thead>
-          <tbody id="tabelAnggota" class="divide-y divide-slate-200 dark:divide-slate-700">
+          <tbody id="tabelAnggota">
             <tr>
-              <td colspan="7" class="p-8 text-center text-slate-400">Memuat data...</td>
+              <td colspan="7" class="px-4 py-10 text-center text-sm text-slate-400">Memuat data...</td>
             </tr>
           </tbody>
         </table>
       </div>
-      
-      <div id="emptyState" class="hidden p-8 text-center">
-        <div class="text-4xl mb-2">🔍</div>
-        <p class="text-sm text-slate-500">Tidak ada anggota yang cocok dengan pencarian</p>
-      </div>
-    </div>
 
+      <div id="emptyState" class="empty-state hidden">
+        <div class="text-3xl">🔍</div>
+        <p>Tidak ada anggota yang cocok dengan pencarian</p>
+      </div>
+    </section>
   </div>
 
-  <!-- MODAL TAMBAH USER -->
-  <div id="modalTambahUser" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700">
-      <h3 class="text-base font-bold mb-1 text-slate-900 dark:text-white">Tambah Anggota Baru</h3>
-      <p class="text-xs text-slate-500 mb-4">ID Kartu (USR + angka) akan digenerate otomatis oleh sistem.</p>
-      
-      <div class="space-y-3">
+  <!-- MODAL TAMBAH ANGGOTA -->
+  <div id="modalTambahUser" class="modal hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Nama Lengkap</label>
-          <input type="text" id="tambahNama" placeholder="Nama anggota baru"
-            class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500"/>
-        </div>
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Gender</label>
-          <select id="tambahGender" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none">
-            <option value="Laki-laki">Laki-laki</option>
-            <option value="Perempuan">Perempuan</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Kelompok</label>
-          <input type="text" id="tambahKelompok" value={ketuaKelompok} disabled
-            class="w-full p-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 rounded-xl text-sm outline-none cursor-not-allowed"/>
+          <h3 class="modal-title">Tambah Anggota Baru</h3>
+          <p class="section-desc">ID kartu (USR + angka) dibuat otomatis oleh sistem.</p>
         </div>
       </div>
-      
-      <div class="flex gap-2 mt-5">
-        <button id="btnBatalTambah" class="flex-1 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl">Batal</button>
-        <button id="btnSimpanTambah" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold rounded-xl">Simpan</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL EDIT USER -->
-  <div id="modalEditUser" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700">
-      <h3 class="text-base font-bold mb-1 text-slate-900 dark:text-white">Edit Data Anggota</h3>
-      <p class="text-xs text-slate-500 mb-4">Update informasi anggota kelompok</p>
-      
-      <input type="hidden" id="editUserId">
-      
-      <div class="space-y-3">
+      <div class="modal-body">
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Nama Lengkap</label>
-          <input type="text" id="editNama" placeholder="Nama anggota"
-            class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500"/>
+          <label class="label" for="tambahNama">Nama Lengkap</label>
+          <input type="text" id="tambahNama" placeholder="Nama anggota baru" class="input" />
         </div>
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Gender</label>
-          <select id="editGender" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none">
-            <option value="Laki-laki">Laki-laki</option>
-            <option value="Perempuan">Perempuan</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Kelompok</label>
-          <select id="editKelompok" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none">
-            <option value="Manukan 1">Manukan 1</option>
-            <option value="Manukan 2">Manukan 2</option>
-            <option value="Candi Lontar">Candi Lontar</option>
-            <option value="Wonorejo">Wonorejo</option>
-          </select>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="tambahGender">Gender</label>
+            <select id="tambahGender" class="input">
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="tambahKelompok">Kelompok</label>
+            <input type="text" id="tambahKelompok" value={ketuaKelompok} disabled class="input" />
+          </div>
         </div>
       </div>
-      
-      <div class="flex gap-2 mt-5">
-        <button id="btnBatalEdit" class="flex-1 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl">Batal</button>
-        <button id="btnSimpanEdit" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold rounded-xl">Simpan</button>
+      <div class="modal-footer">
+        <button type="button" id="btnBatalTambah" class="btn btn-secondary flex-1">Batal</button>
+        <button type="button" id="btnSimpanTambah" class="btn btn-primary flex-1">Simpan</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL HAPUS USER -->
-  <div id="modalHapus" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-700 text-center">
-      <div class="w-12 h-12 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-3">
-        <span class="text-rose-500 text-xl font-bold">!</span>
+  <!-- MODAL EDIT ANGGOTA -->
+  <div id="modalEditUser" class="modal hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">Edit Data Anggota</h3>
+          <p class="section-desc">Perbarui informasi anggota kelompok.</p>
+        </div>
       </div>
-      <h3 class="text-base font-bold text-slate-900 dark:text-white mb-1">Hapus Anggota?</h3>
-      <p id="hapusDesc" class="text-xs text-slate-500 mb-5">Data anggota akan dihapus permanen dari database.</p>
-      <div class="flex gap-2">
-        <button id="btnBatalHapus" class="flex-1 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl">Batal</button>
-        <button id="btnKonfirmasiHapus" class="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold rounded-xl">Hapus</button>
+      <input type="hidden" id="editUserId" />
+      <div class="modal-body">
+        <div>
+          <label class="label" for="editNama">Nama Lengkap</label>
+          <input type="text" id="editNama" placeholder="Nama anggota" class="input" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="editGender">Gender</label>
+            <select id="editGender" class="input">
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="editKelompok">Kelompok</label>
+            <select id="editKelompok" class="input">
+              <option value="Manukan 1">Manukan 1</option>
+              <option value="Manukan 2">Manukan 2</option>
+              <option value="Candi Lontar">Candi Lontar</option>
+              <option value="Wonorejo">Wonorejo</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnBatalEdit" class="btn btn-secondary flex-1">Batal</button>
+        <button type="button" id="btnSimpanEdit" class="btn btn-primary flex-1">Simpan</button>
       </div>
     </div>
   </div>
+
+  <!-- MODAL HAPUS ANGGOTA -->
+  <div id="modalHapus" class="modal hidden">
+    <div class="modal-panel sm:max-w-sm">
+      <div class="modal-body text-center">
+        <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-rose-100 text-xl font-bold text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">!</div>
+        <div>
+          <h3 class="modal-title">Hapus Anggota?</h3>
+          <p id="hapusDesc" class="mt-1 text-sm text-slate-500 dark:text-slate-400">Data anggota akan dihapus permanen dari database.</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="btnBatalHapus" class="btn btn-secondary flex-1">Batal</button>
+          <button type="button" id="btnKonfirmasiHapus" class="btn btn-danger flex-1">Hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 
   <script is:inline>
     const API_URL = document.getElementById('ketuaDashboard')?.getAttribute('data-api') || '';
@@ -219,18 +196,6 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
 
     let allMembers = [];
     let filteredMembers = [];
-
-    // Theme Toggle
-    const htmlEl = document.documentElement;
-    const themeBtn = document.getElementById('themeToggleBtn');
-    if (themeBtn) {
-      themeBtn.innerText = htmlEl.classList.contains('dark') ? '🌙' : '☀️';
-      themeBtn.addEventListener('click', function() {
-        const isDark = htmlEl.classList.toggle('dark');
-        localStorage.setItem('theme', isDark ? 'dark' : 'light');
-        themeBtn.innerText = isDark ? '🌙' : '☀️';
-      });
-    }
 
     // Search Input
     const searchInput = document.getElementById('searchInput');
@@ -271,7 +236,7 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
 
     async function loadDashboard() {
       const tbody = document.getElementById('tabelAnggota');
-      if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400">Memuat data...</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-400">Memuat data...</td></tr>';
 
       try {
         const res = await fetch(API_URL);
@@ -305,7 +270,7 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
 
       } catch (error) {
         console.error('[Ketua Dashboard] Error:', error);
-        if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-rose-400 text-xs font-semibold">❌ Gagal memuat data: ' + escapeHtml(error.message) + '</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-sm font-semibold text-rose-500">Gagal memuat data: ' + escapeHtml(error.message) + '</td></tr>';
       }
     }
 
@@ -327,35 +292,35 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         
         if (member.Status_Hari_Ini === 'Hadir') {
           statusBadge = '✓ Hadir';
-          statusClass = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+          statusClass = 'badge-emerald';
         } else if (member.Status_Hari_Ini === 'Izin') {
           statusBadge = '📝 Izin';
-          statusClass = 'bg-amber-500/10 text-amber-600 dark:text-amber-400';
+          statusClass = 'badge-amber';
         } else {
           statusBadge = '— Belum';
-          statusClass = 'bg-slate-500/10 text-slate-600 dark:text-slate-400';
+          statusClass = 'badge-slate';
         }
 
-        const genderBadge = member.Gender === 'Perempuan' 
-          ? '<span class="px-2 py-0.5 bg-pink-500/10 text-pink-600 dark:text-pink-400 text-[10px] font-bold rounded-full">♀</span>'
-          : '<span class="px-2 py-0.5 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-bold rounded-full">♂</span>';
+        const genderClass = member.Gender === 'Perempuan'
+          ? 'bg-pink-50 text-pink-700 dark:bg-pink-500/10 dark:text-pink-300'
+          : 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300';
 
         const userId = member.ID_User || member.id_user || '';
         const nama = member.Nama || member.nama || '';
         const gender = member.Gender || member.gender || 'Laki-laki';
         const kelompok = member.Kelompok || member.NamaKelompok || member.Nama_Kelompok || member.kelompok || '';
 
-        return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors text-xs">' +
-          '<td class="p-3 text-slate-400">' + (index + 1) + '</td>' +
-          '<td class="p-3 font-mono text-purple-600 dark:text-purple-400 text-[10px]">' + escapeHtml(userId) + '</td>' +
-          '<td class="p-3 font-medium text-slate-900 dark:text-white">' + escapeHtml(nama) + '</td>' +
-          '<td class="p-3">' + genderBadge + ' ' + gender + '</td>' +
-          '<td class="p-3 text-center"><span class="px-2 py-1 rounded-md text-[10px] font-bold ' + statusClass + '">' + statusBadge + '</span></td>' +
-          '<td class="p-3 text-right font-semibold">' + (member.Total_Hadir || 0) + ' hari</td>' +
-          '<td class="p-3 text-center">' +
-            '<div class="flex gap-1 justify-center">' +
-              '<button onclick="openEditUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\',\'' + gender + '\',\'' + escapeHtml(kelompok).replace(/'/g, "\\'") + '\')" class="px-2 py-1 bg-amber-500/10 text-amber-600 hover:bg-amber-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Edit</button>' +
-              '<button onclick="openHapusUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\')" class="px-2 py-1 bg-rose-500/10 text-rose-600 hover:bg-rose-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Hapus</button>' +
+        return '<tr class="text-sm text-slate-700 dark:text-slate-300">' +
+          '<td data-label="No" data-stack="hide" class="text-slate-400">' + (index + 1) + '</td>' +
+          '<td data-label="ID" class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">' + escapeHtml(userId) + '</td>' +
+          '<td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(nama) + '</td>' +
+          '<td data-label="Gender"><span class="badge ' + genderClass + '">' + escapeHtml(gender) + '</span></td>' +
+          '<td data-label="Status" class="sm:text-center"><span class="badge ' + statusClass + '">' + statusBadge + '</span></td>' +
+          '<td data-label="Total Hadir" class="font-semibold whitespace-nowrap sm:text-right">' + (member.Total_Hadir || 0) + ' hari</td>' +
+          '<td data-label="Aksi">' +
+            '<div class="flex justify-end gap-1.5 sm:justify-center">' +
+              '<button type="button" onclick="openEditUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\',\'' + gender + '\',\'' + escapeHtml(kelompok).replace(/'/g, "\\'") + '\')" class="btn btn-sm btn-secondary">Edit</button>' +
+              '<button type="button" onclick="openHapusUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\')" class="btn btn-sm btn-danger-soft">Hapus</button>' +
             '</div>' +
           '</td>' +
         '</tr>';
@@ -570,5 +535,4 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
     // Load initial data
     loadDashboard();
   </script>
-</body>
-</html>
+</AppLayout>

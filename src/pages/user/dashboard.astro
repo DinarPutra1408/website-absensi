@@ -1,5 +1,5 @@
 ---
-import '../../global.css';
+import AppLayout from '../../layouts/AppLayout.astro';
 
 const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 
@@ -58,474 +58,398 @@ try {
 
 const pctHadir1Bln = Math.min(100, Math.round((userStats.Total_Hadir / (targets.Target_Hadir_1_Bulan || 1)) * 100)) || 0;
 const pctHadir3Bln = Math.min(100, Math.round((userStats.Total_Hadir / (targets.Target_Hadir_3_Bulan || 1)) * 100)) || 0;
+
+const namaDepan = (userNama || 'Anggota').trim().split(/\s+/)[0];
+const statusHariIni = userStats.Status_Hari_Ini;
+const statusClass = statusHariIni === 'Hadir'
+  ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20'
+  : statusHariIni === 'Izin'
+    ? 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20'
+    : 'bg-slate-50 text-slate-600 ring-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:ring-slate-700';
+const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' ? '📝' : '⏳';
 ---
 
-<!DOCTYPE html>
-<html lang="id" class="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard Santri - {userNama}</title>
-
-  <link rel="manifest" href="/manifest.webmanifest" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="MM Tandes" />
-<link rel="apple-touch-icon" href="/pwa-192x192.png" />
-  
-  <script is:inline>
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      document.documentElement.classList.add('dark');
-    }
-  </script>
-
-  <style is:global>
-    #qrcode img {
-      margin: 0 auto !important;
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }
-    
-    @keyframes bell-ring {
-      0%, 100% { transform: rotate(0); }
-      10%, 30% { transform: rotate(-15deg); }
-      20%, 40% { transform: rotate(15deg); }
-      50% { transform: rotate(0); }
-    }
-    
-    .bell-animate {
-      animation: bell-ring 0.8s ease-in-out;
-    }
-    
-    @keyframes pulse-dot {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.2); opacity: 0.7; }
-    }
-    
-    .pulse-dot {
-      animation: pulse-dot 1.5s ease-in-out infinite;
-    }
-    
-    @keyframes slide-down {
-      from { transform: translateY(-100%); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-    
-    .banner-slide {
-      animation: slide-down 0.4s ease-out;
-    }
-    
-    @keyframes urgent-pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
-      50% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
-    }
-    
-    .urgent-card {
-      animation: urgent-pulse 1.5s infinite;
-    }
-    
-    @keyframes modal-pop {
-      0% { transform: scale(0.5); opacity: 0; }
-      70% { transform: scale(1.05); }
-      100% { transform: scale(1); opacity: 1; }
-    }
-    
-    .modal-pop {
-      animation: modal-pop 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-    }
-    
-    @keyframes urgent-shake {
-      0%, 100% { transform: translateX(0); }
-      10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
-      20%, 40%, 60%, 80% { transform: translateX(5px); }
-    }
-    
-    .urgent-shake {
-      animation: urgent-shake 0.8s ease-in-out;
-    }
-  </style>
-  <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
-  <!-- 🔥🔥🔥 FIREBASE CLOUD MESSAGING - TAMBAHAN BARU 🔥🔥🔥 -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-    import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-messaging.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyBz811o1BVe_1ItQWkJzpGoZPnbkCmEUKM",
-      authDomain: "mm-tandes-notif.firebaseapp.com",
-      projectId: "mm-tandes-notif",
-      storageBucket: "mm-tandes-notif.firebasestorage.app",
-      messagingSenderId: "508016475673",
-      appId: "1:508016475673:web:7946713ec521d327f43488"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const messaging = getMessaging(app);
-
-    // VAPID Key dari Firebase Console
-    const VAPID_KEY = 'BEelHD2UPoXAeUYzo3b902PilArUckljTsBDJP57TW6YkBrmWt7CVB8wM82ePqUGz-KJa4C1EqklufNxAFzi6JE';
-
-    async function initFirebaseNotif() {
-      try {
-        // Cek support
-        if (!('serviceWorker' in navigator) || !('Notification' in window)) {
-          console.log('⚠️ Browser tidak support push notification');
-          return;
-        }
-
-        // Request permission
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          console.log('⚠️ Permission notifikasi ditolak');
-          return;
-        }
-
-        console.log('✅ Permission granted');
-
-        // Get FCM Token
-        const token = await getToken(messaging, {
-          vapidKey: VAPID_KEY
-        });
-
-        if (token) {
-          console.log('🔑 FCM Token:', token);
-          localStorage.setItem('fcmToken', token);
-          localStorage.setItem('fcmUserId', document.body.getAttribute('data-user-id') || '');
-
-          // Notif sukses pertama kali
-          const hasNotified = localStorage.getItem('fcmFirstNotif');
-          if (!hasNotified) {
-            new Notification('✅ Notifikasi Aktif!', {
-              body: 'Kamu akan menerima pengingat kegiatan walau app ditutup.',
-              icon: '/pwa-192x192.png',
-              badge: '/pwa-192x192.png'
-            });
-            localStorage.setItem('fcmFirstNotif', 'true');
-          }
-        } else {
-          console.log('⚠️ Tidak bisa mendapatkan token. Pastikan permission sudah diberikan.');
-        }
-
-      } catch (error) {
-        console.error('❌ Error init Firebase:', error);
+<AppLayout
+  title={`Dashboard Anggota · ${userNama}`}
+  role="user"
+  nama={userNama}
+  heading={`Halo, ${namaDepan} 👋`}
+  subheading="Tunjukkan QR kamu ke petugas untuk absen, dan pantau kegiatanmu di sini."
+  width="lg"
+  bodyAttrs={{ 'data-user-id': userId, 'data-user-nama': userNama }}
+>
+  <Fragment slot="head">
+    <style is:global>
+      #qrcode img {
+        margin: 0 auto !important;
+        max-width: 100%;
+        height: auto;
+        display: block;
       }
-    }
 
-    // Handle foreground messages (saat app dibuka)
-    onMessage(messaging, (payload) => {
-      console.log('📩 Foreground message:', payload);
-      
-      const title = payload.notification?.title || '🔔 Pengingat Kegiatan';
-      const options = {
-        body: payload.notification?.body || 'Ada kegiatan mendatang!',
-        icon: '/pwa-192x192.png',
-        badge: '/pwa-192x192.png',
-        vibrate: [200, 100, 200],
-        data: payload.data || {}
+      @keyframes bell-ring {
+        0%, 100% { transform: rotate(0); }
+        10%, 30% { transform: rotate(-15deg); }
+        20%, 40% { transform: rotate(15deg); }
+        50% { transform: rotate(0); }
+      }
+      .bell-animate { animation: bell-ring 0.8s ease-in-out; }
+
+      @keyframes pulse-dot {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.2); opacity: 0.7; }
+      }
+      .pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+
+      @keyframes slide-down {
+        from { transform: translateY(-12px); opacity: 0; }
+        to { transform: translateY(0); opacity: 1; }
+      }
+      .banner-slide { animation: slide-down 0.4s ease-out; }
+
+      @keyframes urgent-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+        50% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+      }
+      .urgent-card { animation: urgent-pulse 1.5s infinite; }
+
+      @keyframes modal-pop {
+        0% { transform: scale(0.9); opacity: 0; }
+        70% { transform: scale(1.02); }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .modal-pop { animation: modal-pop 0.35s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+
+      @keyframes urgent-shake {
+        0%, 100% { transform: translateX(0); }
+        10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+        20%, 40%, 60%, 80% { transform: translateX(5px); }
+      }
+      .urgent-shake { animation: urgent-shake 0.8s ease-in-out; }
+    </style>
+    <script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- 🔥🔥🔥 FIREBASE CLOUD MESSAGING - TAMBAHAN BARU 🔥🔥🔥 -->
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+      import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-messaging.js";
+  
+      const firebaseConfig = {
+        apiKey: "AIzaSyBz811o1BVe_1ItQWkJzpGoZPnbkCmEUKM",
+        authDomain: "mm-tandes-notif.firebaseapp.com",
+        projectId: "mm-tandes-notif",
+        storageBucket: "mm-tandes-notif.firebasestorage.app",
+        messagingSenderId: "508016475673",
+        appId: "1:508016475673:web:7946713ec521d327f43488"
       };
-
-      // Tampilkan notifikasi walau app dibuka
-      if (Notification.permission === 'granted') {
-        const notif = new Notification(title, options);
-        notif.onclick = () => {
-          window.focus();
-          if (payload.data?.url) {
-            window.location.href = payload.data.url;
-          }
-        };
-      }
-    });
-
-    // Init setelah DOM ready
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initFirebaseNotif);
-    } else {
-      initFirebaseNotif();
-    }
-  </script>
-  <!-- 🔥🔥🔥 END FIREBASE 🔥🔥🔥 -->
-</head>
-<body 
-  data-user-id={userId}
-  data-user-nama={userNama}
-  class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen p-4 sm:p-6 md:p-8 font-sans antialiased transition-colors duration-300">
   
-  <!-- 🔔 REMINDER BANNER (sticky di atas) -->
-  <div id="reminderBanner" class="hidden fixed top-0 left-0 right-0 z-50 bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg banner-slide">
-    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 flex-1 min-w-0">
-        <div class="text-2xl flex-shrink-0">🔔</div>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-0.5">
-            <span id="reminderBannerPriority" class="hidden px-2 py-0.5 bg-white/20 rounded-full text-[9px] font-bold uppercase"></span>
-            <span class="text-[10px] font-bold uppercase tracking-wider opacity-90">Pengingat Kegiatan</span>
-          </div>
-          <div id="reminderBannerText" class="text-sm font-bold truncate">Memuat...</div>
-          <div id="reminderBannerCountdown" class="text-xs opacity-90 mt-0.5"></div>
+      const app = initializeApp(firebaseConfig);
+      const messaging = getMessaging(app);
+  
+      // VAPID Key dari Firebase Console
+      const VAPID_KEY = 'BEelHD2UPoXAeUYzo3b902PilArUckljTsBDJP57TW6YkBrmWt7CVB8wM82ePqUGz-KJa4C1EqklufNxAFzi6JE';
+  
+      async function initFirebaseNotif() {
+        try {
+          // Cek support
+          if (!('serviceWorker' in navigator) || !('Notification' in window)) {
+            console.log('⚠️ Browser tidak support push notification');
+            return;
+          }
+  
+          // Request permission
+          const permission = await Notification.requestPermission();
+          if (permission !== 'granted') {
+            console.log('⚠️ Permission notifikasi ditolak');
+            return;
+          }
+  
+          console.log('✅ Permission granted');
+  
+          // Get FCM Token
+          const token = await getToken(messaging, {
+            vapidKey: VAPID_KEY
+          });
+  
+          if (token) {
+            console.log('🔑 FCM Token:', token);
+            localStorage.setItem('fcmToken', token);
+            localStorage.setItem('fcmUserId', document.body.getAttribute('data-user-id') || '');
+  
+            // Notif sukses pertama kali
+            const hasNotified = localStorage.getItem('fcmFirstNotif');
+            if (!hasNotified) {
+              new Notification('✅ Notifikasi Aktif!', {
+                body: 'Kamu akan menerima pengingat kegiatan walau app ditutup.',
+                icon: '/pwa-192x192.png',
+                badge: '/pwa-192x192.png'
+              });
+              localStorage.setItem('fcmFirstNotif', 'true');
+            }
+          } else {
+            console.log('⚠️ Tidak bisa mendapatkan token. Pastikan permission sudah diberikan.');
+          }
+  
+        } catch (error) {
+          console.error('❌ Error init Firebase:', error);
+        }
+      }
+  
+      // Handle foreground messages (saat app dibuka)
+      onMessage(messaging, (payload) => {
+        console.log('📩 Foreground message:', payload);
+        
+        const title = payload.notification?.title || '🔔 Pengingat Kegiatan';
+        const options = {
+          body: payload.notification?.body || 'Ada kegiatan mendatang!',
+          icon: '/pwa-192x192.png',
+          badge: '/pwa-192x192.png',
+          vibrate: [200, 100, 200],
+          data: payload.data || {}
+        };
+  
+        // Tampilkan notifikasi walau app dibuka
+        if (Notification.permission === 'granted') {
+          const notif = new Notification(title, options);
+          notif.onclick = () => {
+            window.focus();
+            if (payload.data?.url) {
+              window.location.href = payload.data.url;
+            }
+          };
+        }
+      });
+  
+      // Init setelah DOM ready
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initFirebaseNotif);
+      } else {
+        initFirebaseNotif();
+      }
+    </script>
+    <!-- 🔥🔥🔥 END FIREBASE 🔥🔥🔥 -->
+  </Fragment>
+
+  <Fragment slot="header-actions">
+    <!-- 🔔 TOMBOL LONCENG -->
+    <button type="button" id="btnReminder" class="icon-btn relative" title="Pengingat kegiatan" aria-label="Pengingat kegiatan">
+      <span id="bellIcon" class="inline-flex">
+        <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.85 23.85 0 0 0 5.454-1.31A8.97 8.97 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.97 8.97 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"></path></svg>
+      </span>
+      <span id="badgeReminder" class="pulse-dot absolute -top-1.5 -right-1.5 flex hidden size-5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-950">0</span>
+    </button>
+  </Fragment>
+
+  <!-- 🔔 BANNER PENGINGAT (muncul kalau ada kegiatan ≤ 7 hari) -->
+  <div id="reminderBanner" class="hidden">
+    <div class="flex items-center gap-3 px-4 py-3">
+      <div class="shrink-0 text-2xl">🔔</div>
+      <div class="min-w-0 flex-1">
+        <div class="mb-0.5 flex items-center gap-2">
+          <span id="reminderBannerPriority" class="hidden rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-bold uppercase"></span>
+          <span class="text-[10px] font-bold tracking-wider uppercase opacity-90">Pengingat Kegiatan</span>
         </div>
+        <div id="reminderBannerText" class="truncate text-sm font-bold">Memuat...</div>
+        <div id="reminderBannerCountdown" class="mt-0.5 text-xs opacity-90"></div>
       </div>
-      <button id="closeReminderBanner" class="p-2 hover:bg-white/20 rounded-lg transition-colors flex-shrink-0">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-        </svg>
+      <button type="button" id="closeReminderBanner" class="shrink-0 rounded-lg p-2 transition-colors hover:bg-white/20" aria-label="Tutup pengingat">
+        <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
       </button>
     </div>
   </div>
-  
-  <div class="max-w-3xl mx-auto space-y-6" id="mainContent">
-    
-    <!-- HEADER dengan TOMBOL LONCENG -->
-    <div class="flex justify-between items-center bg-white dark:bg-slate-800/40 backdrop-blur-xl border border-slate-200 dark:border-white/10 p-3 px-4 rounded-2xl shadow-sm">
-      <a href="/" class="px-4 py-2 bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:text-white font-bold text-xs rounded-xl transition-all duration-200">
-        Keluar
-      </a>
-      
-      <div class="flex items-center gap-2">
-        <!-- 🔔 TOMBOL LONCENG -->
-        <button id="btnReminder" class="relative p-2 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 transition-all text-xl cursor-pointer" title="Pengingat Kegiatan">
-          <span id="bellIcon" class="inline-block">🔔</span>
-          <span id="badgeReminder" class="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center hidden pulse-dot">0</span>
-        </button>
-        
-        <!-- THEME TOGGLE -->
-        <button id="theme-toggle" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/5 hover:scale-105 active:scale-95 transition-all text-xl cursor-pointer" title="Ganti Tema">
-          <span id="themeIcon" class="hidden dark:inline">🌙</span>
-          <span id="themeIconLight" class="inline dark:hidden">☀️</span>
-        </button>
-      </div>
-    </div>
 
-    <!-- PROFIL & STATUS -->
-    <div class="bg-white dark:bg-slate-800/40 backdrop-blur-xl border border-slate-200 dark:border-white/10 p-5 sm:p-7 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-5 shadow-sm dark:shadow-xl">
-      <div class="space-y-2 w-full sm:w-auto">
-        <span class="inline-block bg-indigo-600/10 dark:bg-indigo-500/10 border border-indigo-600/20 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-bold tracking-wider px-3 py-1 rounded-full shadow-[0_0_15px_rgba(99,102,241,0.1)]">
-          ID ANGGOTA: {userId}
-        </span>
-        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{userNama}</h1>
-      </div>
-      
-      <div id="statusBadge" class={`w-full sm:w-auto text-center px-4 py-2.5 rounded-xl text-sm font-bold border transition-all
-        ${userStats.Status_Hari_Ini === 'Hadir' 
-          ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.15)]' 
-          : userStats.Status_Hari_Ini === 'Izin'
-            ? 'bg-amber-500/10 border-amber-500/40 text-amber-600 dark:text-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.15)]'
-            : 'bg-slate-500/10 border-slate-500/40 text-slate-600 dark:text-slate-400'}`}>
-        <span class="block text-[10px] uppercase tracking-widest opacity-70 mb-0.5">Status Hari Ini</span>
-        <span class="block sm:inline font-black text-base sm:text-sm uppercase tracking-wide">
-          {userStats.Status_Hari_Ini === 'Hadir' ? '✅ ' : userStats.Status_Hari_Ini === 'Izin' ? '📝 ' : '⏳ '}
-          {userStats.Status_Hari_Ini}
-        </span>
-      </div>
-    </div>
+  <div id="mainContent" class="grid gap-4 sm:gap-6 lg:grid-cols-5 lg:items-start">
 
-    <!-- PROGRESS KEHADIRAN -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-      
-      <div class="bg-white dark:bg-slate-800/30 backdrop-blur-lg border border-slate-200 dark:border-white/5 rounded-2xl p-5 sm:p-6 shadow-sm">
-        <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-white/5 pb-2.5 mb-4">
-          Capaian Bulan Ini
-        </h2>
-        <div class="space-y-3">
-          <div class="flex justify-between text-xs sm:text-sm font-semibold">
-            <span class="text-slate-600 dark:text-slate-400">Kehadiran ({userStats.Total_Hadir}/{targets.Target_Hadir_1_Bulan} Hari)</span>
-            <span class="text-slate-900 dark:text-white">{pctHadir1Bln}%</span>
+    <!-- KARTU ANGGOTA: status + QR presensi -->
+    <section class="card overflow-hidden lg:sticky lg:top-24 lg:col-span-2">
+      <div class="relative overflow-hidden bg-gradient-to-br from-indigo-600 to-violet-600 px-5 py-5 text-white">
+        <div aria-hidden="true" class="absolute -top-10 -right-10 size-32 rounded-full bg-white/10"></div>
+        <div class="relative flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-[11px] font-semibold tracking-wider uppercase opacity-80">ID Anggota</div>
+            <div class="font-mono text-lg font-bold tracking-wide">{userId}</div>
           </div>
-          <div class="bg-slate-200 dark:bg-slate-950/60 h-3 rounded-full overflow-hidden p-[2px]">
-            <div class="bg-gradient-to-r from-blue-500 to-cyan-400 h-full rounded-full transition-all duration-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]" style={`width: ${pctHadir1Bln}%`}></div>
+          <span class="text-2xl">🕌</span>
+        </div>
+        <div class="relative mt-3 text-xl leading-tight font-extrabold break-words">{userNama}</div>
+      </div>
+
+      <div class="card-body space-y-5">
+        <div id="statusBadge" class={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 ring-1 ${statusClass}`}>
+          <span class="text-xs font-semibold tracking-wider uppercase opacity-80">Status hari ini</span>
+          <span class="text-sm font-extrabold tracking-wide uppercase">{statusIcon} {userStats.Status_Hari_Ini}</span>
+        </div>
+
+        <div class="text-center">
+          <div class="inline-block rounded-2xl bg-white p-3 shadow-lg ring-1 ring-slate-200 transition-transform duration-300 hover:scale-[1.02] dark:ring-0">
+            <div id="qrcode" data-uid={userId} class="flex size-[160px] items-center justify-center sm:size-[180px]"></div>
+          </div>
+          <p class="mx-auto mt-3 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            Arahkan QR ini ke kamera petugas untuk mencatat kehadiran harian secara otomatis.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <div class="space-y-4 sm:space-y-6 lg:col-span-3">
+
+      <!-- PROGRESS KEHADIRAN -->
+      <div class="grid grid-cols-2 gap-3 sm:gap-4">
+        <div class="card card-body">
+          <div class="stat-label">Capaian bulan ini</div>
+          <div class="mt-2 flex flex-wrap items-end justify-between gap-x-2">
+            <span class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">{pctHadir1Bln}%</span>
+            <span class="pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{userStats.Total_Hadir}/{targets.Target_Hadir_1_Bulan} hari</span>
+          </div>
+          <div class="progress mt-3">
+            <div class="progress-bar bg-gradient-to-r from-indigo-500 to-sky-400" style={`width: ${pctHadir1Bln}%`}></div>
+          </div>
+        </div>
+
+        <div class="card card-body">
+          <div class="stat-label">Target 3 bulan</div>
+          <div class="mt-2 flex flex-wrap items-end justify-between gap-x-2">
+            <span class="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">{pctHadir3Bln}%</span>
+            <span class="pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{userStats.Total_Hadir}/{targets.Target_Hadir_3_Bulan} hari</span>
+          </div>
+          <div class="progress mt-3">
+            <div class="progress-bar bg-gradient-to-r from-violet-500 to-fuchsia-400" style={`width: ${pctHadir3Bln}%`}></div>
           </div>
         </div>
       </div>
 
-      <div class="bg-white dark:bg-slate-800/30 backdrop-blur-lg border border-slate-200 dark:border-white/5 rounded-2xl p-5 sm:p-6 shadow-sm">
-        <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-white/5 pb-2.5 mb-4">
-          Jangka Panjang (3 Bulan)
-        </h2>
-        <div class="space-y-3">
-          <div class="flex justify-between text-xs sm:text-sm font-semibold">
-            <span class="text-slate-600 dark:text-slate-400">Target Total ({userStats.Total_Hadir}/{targets.Target_Hadir_3_Bulan} Hari)</span>
-            <span class="text-slate-900 dark:text-white">{pctHadir3Bln}%</span>
+      <!-- 🔔 KEGIATAN MENDATANG -->
+      <section id="upcomingEventsCard" class="card">
+        <div class="card-header flex-row items-center">
+          <div class="flex min-w-0 items-center gap-3">
+            <div class="section-icon">📅</div>
+            <div class="min-w-0">
+              <h2 class="section-title">Pengumuman Kegiatan</h2>
+              <p class="section-desc">Kegiatan 7 hari ke depan untuk kamu</p>
+            </div>
           </div>
-          <div class="bg-slate-200 dark:bg-slate-950/60 h-3 rounded-full overflow-hidden p-[2px]">
-            <div class="bg-gradient-to-r from-purple-500 to-fuchsia-400 h-full rounded-full transition-all duration-500 shadow-[0_0_10px_rgba(168,85,247,0.5)]" style={`width: ${pctHadir3Bln}%`}></div>
-          </div>
+          <button type="button" id="btnRefreshKegiatan" class="icon-btn-sm" title="Muat ulang" aria-label="Muat ulang kegiatan">
+            <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          </button>
         </div>
-      </div>
-      
-    </div>
+        <div id="upcomingEventsList" class="card-body space-y-3">
+          <div class="empty-state"><span class="size-5 animate-spin rounded-full border-2 border-current border-t-transparent"></span>Memuat data kegiatan...</div>
+        </div>
+      </section>
 
-    <!-- 🔔 KEGIATAN MENDATANG (Card Baru) -->
-    <div id="upcomingEventsCard" class="bg-white dark:bg-slate-800/40 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-2xl p-5 sm:p-6 shadow-sm">
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-xl">
-            📅
+      <!-- FORM UBAH PASSWORD -->
+      <section class="card overflow-hidden">
+        <button type="button" id="togglePasswordForm" class="flex w-full items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-slate-50 sm:px-6 dark:hover:bg-slate-800/40">
+          <div class="flex items-center gap-3">
+            <div class="section-icon">🔐</div>
+            <div>
+              <h2 class="section-title">Ubah Kata Sandi</h2>
+              <p class="section-desc">Ganti password default dengan password pribadi</p>
+            </div>
           </div>
-          <div>
-            <h3 class="text-base font-bold text-slate-900 dark:text-white">Pengumuman Kegiatan</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Jadwal yang di-assign untuk kamu</p>
-          </div>
-        </div>
-        <button id="btnRefreshKegiatan" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition-colors" title="Refresh">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          <svg id="chevronIcon" class="size-5 shrink-0 text-slate-400 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
           </svg>
         </button>
-      </div>
-      <div id="upcomingEventsList" class="space-y-2">
-        <div class="text-center py-6 text-slate-400 text-sm">⏳ Memuat data kegiatan...</div>
-      </div>
-    </div>
 
-    <!-- QR CODE -->
-    <div class="text-center p-6 sm:p-10 bg-white dark:bg-slate-800/10 border border-dashed border-slate-300 dark:border-white/10 rounded-2xl shadow-sm">
-      <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-1">Kartu Digital QR Presensi</h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-6 leading-relaxed">
-        Arahkan kode QR di bawah ini ke lensa kamera scanner untuk merekam kehadiran harian secara otomatis.
-      </p>
-      <div class="inline-block bg-white p-4 rounded-2xl shadow-xl border border-slate-100 dark:border-transparent transition-transform duration-300 hover:scale-[1.02]">
-        <div id="qrcode" data-uid={userId} class="w-[160px] h-[160px] sm:w-[180px] sm:h-[180px] flex items-center justify-center"></div>
-      </div>
-    </div>
+        <div id="passwordFormContainer" class="hidden border-t border-slate-200 dark:border-slate-800">
+          <form id="formUbahPassword" class="card-body space-y-4">
+            <div>
+              <label class="label" for="inputPassLama">Password Lama</label>
+              <div class="relative">
+                <input type="password" id="inputPassLama" required placeholder="Masukkan password saat ini" autocomplete="current-password" class="input pr-12" />
+                <button type="button" class="toggle-password absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400 transition-colors hover:text-indigo-500" data-target="inputPassLama" aria-label="Lihat password">
+                  <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+                </button>
+              </div>
+            </div>
 
-    <!-- FORM UBAH PASSWORD -->
-    <div class="bg-white dark:bg-slate-800/40 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm overflow-hidden">
-      <button id="togglePasswordForm" class="w-full p-5 flex justify-between items-center hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-        <div class="flex items-center gap-3 text-left">
-          <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-xl">
-            🔐
-          </div>
-          <div>
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Ubah Kata Sandi</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Ganti password default dengan password pribadi</p>
-          </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="inputPassBaru">Password Baru</label>
+                <div class="relative">
+                  <input type="password" id="inputPassBaru" required minlength="4" placeholder="Minimal 4 karakter" autocomplete="new-password" class="input pr-12" />
+                  <button type="button" class="toggle-password absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400 transition-colors hover:text-indigo-500" data-target="inputPassBaru" aria-label="Lihat password">
+                    <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="label" for="inputPassKonfirmasi">Konfirmasi Password Baru</label>
+                <div class="relative">
+                  <input type="password" id="inputPassKonfirmasi" required minlength="4" placeholder="Ketik ulang password baru" autocomplete="new-password" class="input pr-12" />
+                  <button type="button" class="toggle-password absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400 transition-colors hover:text-indigo-500" data-target="inputPassKonfirmasi" aria-label="Lihat password">
+                    <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="passwordMsg" class="hidden"></div>
+
+            <button type="submit" id="btnSubmitPassword" class="btn btn-primary btn-block">
+              <span id="btnSubmitText">Simpan Password Baru</span>
+            </button>
+          </form>
         </div>
-        <svg id="chevronIcon" class="w-5 h-5 text-slate-400 transition-transform duration-300 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-        </svg>
-      </button>
-
-      <div id="passwordFormContainer" class="hidden border-t border-slate-100 dark:border-white/5">
-        <form id="formUbahPassword" class="p-5 space-y-4">
-          
-          <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password Lama</label>
-            <div class="relative">
-              <input type="password" id="inputPassLama" required placeholder="Masukkan password saat ini..." 
-                class="w-full p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all pr-10"/>
-              <button type="button" class="toggle-password absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors" data-target="inputPassLama">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password Baru</label>
-            <div class="relative">
-              <input type="password" id="inputPassBaru" required minlength="4" placeholder="Minimal 4 karakter (bebas)" 
-                class="w-full p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all pr-10"/>
-              <button type="button" class="toggle-password absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors" data-target="inputPassBaru">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Konfirmasi Password Baru</label>
-            <div class="relative">
-              <input type="password" id="inputPassKonfirmasi" required minlength="4" placeholder="Ketik ulang password baru..." 
-                class="w-full p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all pr-10"/>
-              <button type="button" class="toggle-password absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors" data-target="inputPassKonfirmasi">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <div id="passwordMsg" class="hidden text-xs font-semibold p-3 rounded-xl"></div>
-
-          <button type="submit" id="btnSubmitPassword" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-            <span id="btnSubmitText">Simpan Password Baru</span>
-          </button>
-
-        </form>
-      </div>
+      </section>
     </div>
-
   </div>
 
-  <!-- 🔔 AUTO POPUP MODAL (MUNCUL OTOMATIS!) -->
-  <div id="autoPopupModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-    <div class="modal-pop bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl border-2 border-indigo-500/50 max-h-[90vh] overflow-y-auto">
-      <div id="autoPopupHeader" class="sticky top-0 bg-gradient-to-r from-indigo-600 to-purple-600 p-5 rounded-t-2xl border-b-4 border-white/30">
-        <div class="flex items-center justify-between">
+  <!-- 🔔 POPUP OTOMATIS -->
+  <div id="autoPopupModal" class="modal z-[100] flex hidden">
+    <div class="modal-pop modal-panel sm:max-w-lg">
+      <div id="autoPopupHeader" class="sticky top-0 z-10 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4">
+        <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <div id="autoPopupIcon" class="text-4xl">🔔</div>
+            <div id="autoPopupIcon" class="text-3xl">🔔</div>
             <div>
-              <h2 id="autoPopupTitle" class="text-lg font-black text-white drop-shadow-lg">Pengumuman Penting!</h2>
-              <p id="autoPopupSubtitle" class="text-xs text-white/90 font-semibold mt-0.5">Ada kegiatan untuk kamu</p>
+              <h2 id="autoPopupTitle" class="text-base font-extrabold text-white">Pengumuman Penting!</h2>
+              <p id="autoPopupSubtitle" class="mt-0.5 text-xs font-medium text-white/90">Ada kegiatan untuk kamu</p>
             </div>
           </div>
-          <button id="closeAutoPopup" class="w-10 h-10 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white font-black transition-all border-2 border-white/40 hover:scale-110">✕</button>
+          <button type="button" id="closeAutoPopup" class="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 font-bold text-white transition-all hover:bg-white/30" aria-label="Tutup">✕</button>
         </div>
       </div>
-      
-      <div class="p-5">
+
+      <div class="modal-body">
         <div id="autoPopupContent" class="space-y-3"></div>
-        
-        <div class="flex gap-3 mt-5">
-          <button id="btnIngatkanNanti" class="flex-1 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl text-sm transition-all shadow-lg border-2 border-white/30">
-            🔔 Ingatkan Nanti
-          </button>
-          <button id="btnMengerti" class="flex-1 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold rounded-xl text-sm transition-all shadow-lg border-2 border-white/30">
-            ✓ Mengerti
-          </button>
+
+        <div class="flex gap-2">
+          <button type="button" id="btnIngatkanNanti" class="btn btn-secondary flex-1">🔔 Ingatkan Nanti</button>
+          <button type="button" id="btnMengerti" class="btn btn-primary flex-1">✓ Mengerti</button>
         </div>
-        
-        <p class="text-[10px] text-center text-slate-500 dark:text-slate-400 mt-3">
-          💡 Kamu bisa klik tombol lonceng 🔔 di atas untuk lihat semua pengumuman kapan saja
+
+        <p class="text-center text-[11px] text-slate-500 dark:text-slate-400">
+          Ketuk ikon lonceng di atas untuk melihat semua pengumuman kapan saja.
         </p>
       </div>
     </div>
   </div>
 
-  <!-- 🔔 REMINDER MODAL (Manual - klik lonceng) -->
-  <div id="reminderModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[90] flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[85vh] overflow-y-auto">
-      <div class="sticky top-0 bg-white dark:bg-slate-900 p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center z-10">
-        <div class="flex items-center gap-2">
-          <span class="text-2xl">🔔</span>
-          <h2 class="text-base font-bold text-slate-900 dark:text-white">Semua Kegiatan</h2>
+  <!-- 🔔 SEMUA KEGIATAN (klik lonceng) -->
+  <div id="reminderModal" class="modal z-[90] flex hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title">Semua Kegiatan</h2>
+        <button type="button" id="closeReminderModal" class="icon-btn-sm" aria-label="Tutup">✕</button>
+      </div>
+
+      <div class="px-5 pt-4">
+        <div class="tabs">
+          <button type="button" onclick="switchReminderTab('semua')" id="tabSemua" class="tab tab-active">Semua</button>
+          <button type="button" onclick="switchReminderTab('mendatang')" id="tabMendatang" class="tab">Mendatang</button>
+          <button type="button" onclick="switchReminderTab('lampau')" id="tabLampau" class="tab">Lampau</button>
         </div>
-        <button id="closeReminderModal" class="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">✕</button>
       </div>
-      
-      <!-- 🔥 TAB FILTER -->
-      <div class="flex gap-1 p-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
-        <button onclick="switchReminderTab('semua')" id="tabSemua" class="flex-1 py-2 bg-indigo-500 text-white text-xs font-bold rounded-lg transition-all">📋 Semua</button>
-        <button onclick="switchReminderTab('mendatang')" id="tabMendatang" class="flex-1 py-2 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg transition-all">🔜 Mendatang</button>
-        <button onclick="switchReminderTab('lampau')" id="tabLampau" class="flex-1 py-2 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg transition-all">📜 Lampau</button>
-      </div>
-      
-      <div class="p-4">
+
+      <div class="modal-body">
         <div id="reminderModalContent" class="space-y-3"></div>
-        
-        <button id="btnTutupReminder" class="w-full mt-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold rounded-xl text-sm transition-colors">
-          Tutup
-        </button>
+        <button type="button" id="btnTutupReminder" class="btn btn-secondary btn-block">Tutup</button>
       </div>
     </div>
   </div>
+
 
   <script>
     const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
@@ -662,8 +586,8 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
         };
       }
       return {
-        cardClass: 'bg-slate-50 dark:bg-slate-900/40',
-        borderClass: 'border-slate-200 dark:border-white/5',
+        cardClass: 'bg-slate-50 dark:bg-slate-950/50',
+        borderClass: 'border-slate-200 dark:border-slate-800',
         shadow: ''
       };
     }
@@ -697,19 +621,6 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       } catch (e) {}
     }
 
-    // ====== TOGGLE TEMA ======
-    const toggleBtn = document.getElementById('theme-toggle');
-    toggleBtn?.addEventListener('click', () => {
-      const isDark = document.documentElement.classList.contains('dark');
-      if (isDark) {
-        document.documentElement.classList.remove('dark');
-        localStorage.setItem('theme', 'light');
-      } else {
-        document.documentElement.classList.add('dark');
-        localStorage.setItem('theme', 'dark');
-      }
-    });
-
     // ====== TOGGLE FORM PASSWORD ======
     const togglePasswordBtn = document.getElementById('togglePasswordForm');
     const passwordFormContainer = document.getElementById('passwordFormContainer');
@@ -717,8 +628,8 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
     
     togglePasswordBtn?.addEventListener('click', () => {
       const isHidden = passwordFormContainer?.classList.toggle('hidden');
-      if (!isHidden) chevronIcon?.classList.remove('rotate-180');
-      else chevronIcon?.classList.add('rotate-180');
+      if (!isHidden) chevronIcon?.classList.add('rotate-180');
+      else chevronIcon?.classList.remove('rotate-180');
     });
 
     // ====== PASSWORD VISIBILITY ======
@@ -926,9 +837,9 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       } catch (err) {
         console.error('❌ Error:', err);
         list.innerHTML = `
-          <div class="text-center py-6 text-rose-500 text-sm">
-            <p>⚠️ Gagal memuat</p>
-            <button onclick="fetchKegiatan()" class="mt-2 px-3 py-1 bg-indigo-500 text-white rounded-lg text-xs">Coba Lagi</button>
+          <div class="empty-state text-rose-500 dark:text-rose-400">
+            <p>⚠️ Gagal memuat kegiatan</p>
+            <button type="button" onclick="fetchKegiatan()" class="btn btn-sm btn-primary">Coba Lagi</button>
           </div>
         `;
       }
@@ -970,7 +881,7 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       const topPriority = upcomingEvents[0]?.Prioritas || 'Normal';
       
       if (topPriority === 'Urgent') {
-        header.className = 'sticky top-0 bg-gradient-to-r from-rose-600 to-red-600 p-5 rounded-t-2xl border-b-4 border-white/30';
+        header.className = 'sticky top-0 z-10 bg-gradient-to-r from-rose-600 to-red-600 px-5 py-4';
         icon.textContent = '🚨';
         title.textContent = 'PERINGATAN URGENT!';
         subtitle.textContent = 'Segera perhatikan!';
@@ -979,12 +890,12 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
           setTimeout(() => modal.querySelector('.modal-pop')?.classList.remove('urgent-shake'), 800);
         }, 500);
       } else if (topPriority === 'Penting') {
-        header.className = 'sticky top-0 bg-gradient-to-r from-amber-500 to-orange-500 p-5 rounded-t-2xl border-b-4 border-white/30';
+        header.className = 'sticky top-0 z-10 bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-4';
         icon.textContent = '⚠️';
         title.textContent = 'Pengumuman Penting!';
         subtitle.textContent = 'Ada kegiatan penting';
       } else {
-        header.className = 'sticky top-0 bg-gradient-to-r from-indigo-600 to-purple-600 p-5 rounded-t-2xl border-b-4 border-white/30';
+        header.className = 'sticky top-0 z-10 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4';
         icon.textContent = '🔔';
         title.textContent = 'Pengumuman Kegiatan';
         subtitle.textContent = `Halo ${CURRENT_USER_NAMA}`;
@@ -1047,10 +958,10 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       
       if (events.length === 0) {
         list.innerHTML = `
-          <div class="text-center py-6 text-slate-400 text-sm">
-            <div class="text-3xl mb-2">📭</div>
-            <p>Tidak ada kegiatan dalam 7 hari</p>
-            <p class="text-xs mt-1">Klik 🔔 untuk lihat semua</p>
+          <div class="empty-state">
+            <div class="text-3xl">📭</div>
+            <p class="font-semibold text-slate-500 dark:text-slate-400">Tidak ada kegiatan dalam 7 hari</p>
+            <p class="text-xs">Ketuk ikon lonceng untuk melihat semua kegiatan</p>
           </div>
         `;
         return;
@@ -1112,7 +1023,6 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       const countdown = document.getElementById('reminderBannerCountdown');
       const priorityBadge = document.getElementById('reminderBannerPriority');
       const closeBtn = document.getElementById('closeReminderBanner');
-      const mainContent = document.getElementById('mainContent') as HTMLElement | null;
       
       if (!banner || !text || !countdown) return;
       
@@ -1122,11 +1032,11 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       if (lastClosed === today) return;
       
       if (event.Prioritas === 'Urgent') {
-        banner.className = 'fixed top-0 left-0 right-0 z-50 bg-gradient-to-r from-rose-600 to-red-600 text-white shadow-lg banner-slide';
+        banner.className = 'mb-4 sm:mb-6 overflow-hidden rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 text-white shadow-lg shadow-rose-600/20 banner-slide';
       } else if (event.Prioritas === 'Penting') {
-        banner.className = 'fixed top-0 left-0 right-0 z-50 bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg banner-slide';
+        banner.className = 'mb-4 sm:mb-6 overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/20 banner-slide';
       } else {
-        banner.className = 'fixed top-0 left-0 right-0 z-50 bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg banner-slide';
+        banner.className = 'mb-4 sm:mb-6 overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/20 banner-slide';
       }
       
       if (priorityBadge) {
@@ -1142,13 +1052,11 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       }
       
       banner.classList.remove('hidden');
-      if (mainContent) mainContent.style.marginTop = '80px';
       
       text.textContent = event.Judul_Besar || 'Kegiatan';
       
       closeBtn?.addEventListener('click', () => {
         banner.classList.add('hidden');
-        if (mainContent) mainContent.style.marginTop = '0';
         localStorage.setItem('reminderBannerClosed', today);
       });
     }
@@ -1198,6 +1106,14 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
     }
 
     // ====== MODAL BUTTONS ======
+    (window as any).fetchKegiatan = fetchKegiatan;
+
+    // Tutup modal saat area gelap di luar panel diklik
+    ['reminderModal', 'autoPopupModal'].forEach(id => {
+      const m = document.getElementById(id);
+      m?.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); });
+    });
+
     document.getElementById('btnReminder')?.addEventListener('click', () => {
       currentReminderTab = 'semua';
       showReminderModal();
@@ -1233,9 +1149,9 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
         const el = document.getElementById(id);
         if (el) {
           if (id === `tab${tab.charAt(0).toUpperCase() + tab.slice(1)}`) {
-            el.className = 'flex-1 py-2 bg-indigo-500 text-white text-xs font-bold rounded-lg transition-all';
+            el.className = 'tab tab-active';
           } else {
-            el.className = 'flex-1 py-2 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg transition-all';
+            el.className = 'tab';
           }
         }
       });
@@ -1279,7 +1195,7 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       }
       
       if (eventsToShow.length === 0) {
-        content.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">${emptyMessage}</div>`;
+        content.innerHTML = `<div class="empty-state">${emptyMessage}</div>`;
         return;
       }
       
@@ -1338,5 +1254,4 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
 
     setInterval(() => fetchKegiatan(), 2 * 60 * 1000);
   </script>
-</body>
-</html>
+</AppLayout>

@@ -1,129 +1,95 @@
 ---
-import '../../global.css';
+import AppLayout from '../../layouts/AppLayout.astro';
 
 const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
 ---
 
-<!DOCTYPE html>
-<html lang="id" class="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard Bendahara - MM Tandes Barat</title>
+<AppLayout
+  title="Panel Bendahara · MM Tandes Barat"
+  role="bendahara"
+  nama={bendaharaNama}
+  heading="RAB & Keuangan"
+  subheading="Susun RAB kegiatan, catat kas masuk dan keluar, dan pantau status pengajuan."
+  width="lg"
+>
+  <Fragment slot="head">
+    <script is:inline src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+  </Fragment>
 
-  <link rel="manifest" href="/manifest.webmanifest" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="MM Tandes" />
-<link rel="apple-touch-icon" href="/pwa-192x192.png" />
+  <div id="bendaharaDashboard" data-api={GOOGLE_API_URL} data-nama={bendaharaNama} class="space-y-4 sm:space-y-6">
 
-  <script is:inline src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-  <script is:inline src="https://cdn.tailwindcss.com"></script>
-  <script is:inline>
-    tailwind.config = { darkMode: 'class' }
-    const savedTheme = localStorage.getItem('theme') || 'dark';
-    if (savedTheme === 'light') document.documentElement.classList.remove('dark');
-    else document.documentElement.classList.add('dark');
-  </script>
-</head>
-<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 min-h-screen p-4 transition-colors duration-300">
-
-  <div class="max-w-5xl mx-auto" id="bendaharaDashboard" data-api={GOOGLE_API_URL} data-nama={bendaharaNama}>
-
-    <!-- Header -->
-    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-5 mb-6 border-b border-slate-200 dark:border-slate-800">
-      <div>
-        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboard <span class="text-emerald-600 dark:text-emerald-400">Bendahara</span></h1>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Halo, <b class="text-slate-700 dark:text-slate-300">{bendaharaNama}</b> — Sistem RAB & Keuangan Internal</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="themeToggleBtn" class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-lg hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm transition-all">🌙</button>
-        <a href="/" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded-xl shadow-md transition-all">Keluar</a>
-      </div>
-    </header>
-
-    <!-- Tabs -->
-    <div class="flex gap-2 mb-6 overflow-x-auto pb-1">
-      <button id="tabRAB" class="tab-btn flex-1 min-w-[110px] py-2.5 bg-emerald-500 text-white text-sm font-bold rounded-xl shadow-md transition-all">Buat RAB</button>
-      <button id="tabKeuangan" class="tab-btn flex-1 min-w-[110px] py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl transition-all">Keuangan</button>
-      <button id="tabHistory" class="tab-btn flex-1 min-w-[110px] py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl transition-all">History RAB</button>
+    <!-- TAB -->
+    <div class="tabs" role="tablist">
+      <button id="tabRAB" type="button" role="tab" aria-selected="true" class="tab-btn tab tab-active">🧾 Buat RAB</button>
+      <button id="tabKeuangan" type="button" role="tab" aria-selected="false" class="tab-btn tab">💰 Keuangan</button>
+      <button id="tabHistory" type="button" role="tab" aria-selected="false" class="tab-btn tab">📚 History RAB</button>
     </div>
 
-    <!-- ===== TAB 1: FORM RAB ===== -->
+    <!-- ===== TAB 1: BUAT RAB ===== -->
     <div id="kontenRAB" class="konten-tab space-y-4">
 
-      <!-- Info Kegiatan -->
-      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
-        <div class="border-l-4 border-emerald-500 pl-3 mb-4">
-          <h2 class="text-sm font-bold text-slate-900 dark:text-white">Informasi RAB</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Data tersimpan otomatis di browser. Ajukan ke database kalau sudah siap.</p>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <section class="card card-body">
+        <h2 class="section-title">Informasi RAB</h2>
+        <p class="section-desc">Data tersimpan otomatis di browser. Ajukan ke database kalau sudah siap.</p>
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Nama Kegiatan</label>
-            <input type="text" id="rabNamaKegiatan" placeholder="Contoh: Pengajian Akbar Ramadhan"
-              class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-              oninput="autoSaveDraft()"/>
+            <label class="label" for="rabNamaKegiatan">Nama Kegiatan</label>
+            <input type="text" id="rabNamaKegiatan" placeholder="Contoh: Pengajian Akbar Ramadhan" class="input" oninput="autoSaveDraft()" />
           </div>
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Tanggal Pengajuan</label>
-            <input type="date" id="rabTanggal"
-              class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-              onchange="autoSaveDraft()"/>
+            <label class="label" for="rabTanggal">Tanggal Pengajuan</label>
+            <input type="date" id="rabTanggal" class="input" onchange="autoSaveDraft()" />
           </div>
         </div>
-        <p id="draftStatus" class="text-[10px] text-slate-400 dark:text-slate-500 mt-2">Draft belum ada.</p>
-      </div>
+        <p id="draftStatus" class="form-hint mt-2">Draft belum ada.</p>
+      </section>
 
-      <!-- Manajemen Kategori -->
-      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
-        <div class="flex items-center justify-between mb-4">
-          <div class="border-l-4 border-amber-500 pl-3">
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Daftar Kategori</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Buat kategori dulu, lalu tambahkan item di bawah.</p>
+      <section class="card overflow-hidden">
+        <div class="card-header">
+          <div>
+            <h3 class="section-title">Daftar Kategori</h3>
+            <p class="section-desc">Buat kategori dulu, lalu tambahkan item di bawah.</p>
           </div>
-          <button id="btnAddKategori" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition-all">+ Kategori</button>
+          <button id="btnAddKategori" type="button" class="btn btn-sm btn-secondary">+ Kategori</button>
         </div>
-        <div id="kategoriList" class="space-y-2">
-          <p class="text-xs text-slate-400 text-center py-3">Belum ada kategori.</p>
+        <div id="kategoriList" class="card-body space-y-2">
+          <p class="py-4 text-center text-xs text-slate-400">Belum ada kategori.</p>
         </div>
-      </div>
+      </section>
 
-      <!-- Daftar Item RAB -->
-      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
-        <div class="flex items-center justify-between mb-4">
-          <div class="border-l-4 border-emerald-500 pl-3">
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Item Pengeluaran</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Pilih kategori untuk setiap item.</p>
+      <section class="card overflow-hidden">
+        <div class="card-header">
+          <div>
+            <h3 class="section-title">Item Pengeluaran</h3>
+            <p class="section-desc">Pilih kategori untuk setiap item.</p>
           </div>
-          <button id="btnAddItem" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg transition-all">+ Tambah Item</button>
+          <button id="btnAddItem" type="button" class="btn btn-sm btn-primary">+ Tambah Item</button>
         </div>
-        <div id="rabItemsContainer" class="space-y-3 mb-4"></div>
-        <!-- Total -->
-        <div class="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800 flex justify-between items-center">
-          <span class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Total Keseluruhan</span>
-          <span id="rabTotalKeseluruhan" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">Rp0</span>
+        <div class="card-body space-y-3">
+          <div id="rabItemsContainer" class="space-y-3"></div>
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+            <span class="text-xs font-bold tracking-wider text-slate-600 uppercase dark:text-slate-300">Total Keseluruhan</span>
+            <span id="rabTotalKeseluruhan" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">Rp0</span>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Preview & Aksi -->
-      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="border-l-4 border-blue-500 pl-3">
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Preview RAB</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Dikelompokkan per kategori.</p>
+      <section class="card overflow-hidden">
+        <div class="card-header">
+          <div>
+            <h3 class="section-title">Preview RAB</h3>
+            <p class="section-desc">Dikelompokkan per kategori.</p>
           </div>
-          <div class="flex gap-2">
-            <button id="btnHapusDraft" class="px-3 py-1.5 border border-rose-300 dark:border-rose-800 text-rose-500 hover:bg-rose-500 hover:text-white text-xs font-bold rounded-lg transition-all">Reset Draft</button>
-            <button id="btnExportExcel" class="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold rounded-lg transition-all">Export Excel</button>
-            <button id="btnSimpanRAB" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg transition-all">Ajukan ke DB</button>
+          <div class="grid grid-cols-3 gap-2 sm:flex">
+            <button id="btnHapusDraft" type="button" class="btn btn-sm btn-danger-soft">Reset Draft</button>
+            <button id="btnExportExcel" type="button" class="btn btn-sm btn-secondary">Export Excel</button>
+            <button id="btnSimpanRAB" type="button" class="btn btn-sm btn-primary">Ajukan ke DB</button>
           </div>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-xs">
-            <thead class="bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 font-bold uppercase">
+          <table class="w-full min-w-[560px] text-xs">
+            <thead class="bg-slate-50 font-bold text-slate-500 uppercase dark:bg-slate-950/40 dark:text-slate-400">
               <tr>
                 <th class="p-3 text-left">No</th>
                 <th class="p-3 text-left">Item</th>
@@ -133,141 +99,136 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
                 <th class="p-3 text-right">Total</th>
               </tr>
             </thead>
-            <tbody id="previewTableBody">
-              <tr><td colspan="6" class="p-6 text-center text-slate-400">Tambahkan kategori dan item untuk melihat preview.</td></tr>
+            <tbody id="previewTableBody" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">Tambahkan kategori dan item untuk melihat preview.</td></tr>
             </tbody>
             <tfoot id="previewTableFoot" class="hidden">
-              <tr class="border-t-2 border-emerald-400 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20">
-                <td colspan="5" class="p-3 text-right text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Total Keseluruhan</td>
-                <td id="previewTotalFoot" class="p-3 text-right text-emerald-700 dark:text-emerald-400 font-extrabold text-sm">Rp0</td>
+              <tr class="border-t-2 border-emerald-400 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/10">
+                <td colspan="5" class="p-3 text-right text-xs font-extrabold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">Total Keseluruhan</td>
+                <td id="previewTotalFoot" class="p-3 text-right text-sm font-extrabold text-emerald-700 dark:text-emerald-400">Rp0</td>
               </tr>
             </tfoot>
           </table>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- ===== TAB 2: KEUANGAN ===== -->
-    <div id="kontenKeuangan" class="konten-tab space-y-4 hidden">
+    <div id="kontenKeuangan" class="konten-tab hidden space-y-4">
 
-      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
-        <div class="border-l-4 border-blue-500 pl-3 mb-5">
-          <h2 class="text-sm font-bold text-slate-900 dark:text-white" id="formKeuanganTitle">Tambah Transaksi</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Catat pemasukan (Debet) dan pengeluaran (Kredit) kas organisasi.</p>
-        </div>
+      <section class="card card-body">
+        <h2 class="section-title" id="formKeuanganTitle">Tambah Transaksi</h2>
+        <p class="section-desc">Catat pemasukan (debet) dan pengeluaran (kredit) kas organisasi.</p>
 
-        <form id="formTransaksi" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <input type="hidden" id="editTransRowIndex" value="">
+        <form id="formTransaksi" class="mt-4 grid gap-4 md:grid-cols-2">
+          <input type="hidden" id="editTransRowIndex" value="" />
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Tanggal</label>
-            <input type="date" id="transTanggal" required
-              class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
+            <label class="label" for="transTanggal">Tanggal</label>
+            <input type="date" id="transTanggal" required class="input" />
           </div>
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Jenis Transaksi</label>
-            <select id="transJenis" class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none">
+            <label class="label" for="transJenis">Jenis Transaksi</label>
+            <select id="transJenis" class="input">
               <option value="debet">Pemasukan (Debet)</option>
               <option value="kredit">Pengeluaran (Kredit)</option>
             </select>
           </div>
           <div class="md:col-span-2">
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Keterangan</label>
-            <input type="text" id="transKeterangan" placeholder="Contoh: Kas dari iuran anggota" required
-              class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
+            <label class="label" for="transKeterangan">Keterangan</label>
+            <input type="text" id="transKeterangan" placeholder="Contoh: Kas dari iuran anggota" required class="input" />
           </div>
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Jumlah (Rp)</label>
-            <input type="number" id="transJumlah" placeholder="0" required min="0"
-              class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
+            <label class="label" for="transJumlah">Jumlah (Rp)</label>
+            <input type="number" id="transJumlah" inputmode="numeric" placeholder="0" required min="0" class="input" />
           </div>
           <div class="flex items-end gap-2">
-            <button type="submit" id="btnSubmitTransaksi" class="flex-1 py-3 bg-blue-500 hover:bg-blue-600 text-white text-sm font-bold rounded-xl shadow-sm transition-all">Simpan Transaksi</button>
-            <button type="button" id="btnBatalEditTrans" class="hidden py-3 px-4 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl transition-all">Batal</button>
+            <button type="button" id="btnBatalEditTrans" class="btn btn-secondary hidden">Batal</button>
+            <button type="submit" id="btnSubmitTransaksi" class="btn btn-primary flex-1">Simpan Transaksi</button>
           </div>
         </form>
-      </div>
+      </section>
 
-      <!-- Tabel Keuangan -->
-      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-          <div class="border-l-4 border-blue-500 pl-3">
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Riwayat Transaksi</h3>
-          </div>
-          <button id="btnExportKeuangan" class="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold rounded-lg transition-all">Export Excel</button>
+      <section class="card overflow-hidden">
+        <div class="card-header">
+          <h3 class="section-title">Riwayat Transaksi</h3>
+          <button id="btnExportKeuangan" type="button" class="btn btn-sm btn-secondary">Export Excel</button>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead class="bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase">
+        <div class="table-wrap">
+          <table class="table table-stack">
+            <thead>
               <tr>
-                <th class="p-3 text-left">Tanggal</th>
-                <th class="p-3 text-left">Keterangan</th>
-                <th class="p-3 text-right">Debet</th>
-                <th class="p-3 text-right">Kredit</th>
-                <th class="p-3 text-right">Saldo</th>
-                <th class="p-3 text-center">Aksi</th>
+                <th>Tanggal</th>
+                <th>Keterangan</th>
+                <th class="text-right">Debet</th>
+                <th class="text-right">Kredit</th>
+                <th class="text-right">Saldo</th>
+                <th class="text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody id="tabelKeuangan" class="divide-y divide-slate-200 dark:divide-slate-700">
-              <tr><td colspan="6" class="p-8 text-center text-slate-400">Belum ada transaksi</td></tr>
+            <tbody id="tabelKeuangan">
+              <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">Belum ada transaksi</td></tr>
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- ===== TAB 3: HISTORY RAB ===== -->
-    <div id="kontenHistory" class="konten-tab space-y-4 hidden">
-      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div class="p-4 border-b border-slate-200 dark:border-slate-700">
-          <div class="border-l-4 border-indigo-500 pl-3">
-            <h2 class="text-sm font-bold text-slate-900 dark:text-white">History Pengajuan RAB</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Update status persetujuan setelah mendapat persetujuan offline dari pengurus.</p>
+    <div id="kontenHistory" class="konten-tab hidden space-y-4">
+      <section class="card overflow-hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="section-title">History Pengajuan RAB</h2>
+            <p class="section-desc">Update status setelah mendapat persetujuan offline dari pengurus.</p>
           </div>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead class="bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase">
+        <div class="table-wrap">
+          <table class="table table-stack">
+            <thead>
               <tr>
-                <th class="p-3 text-left">Tanggal</th>
-                <th class="p-3 text-left">Kegiatan</th>
-                <th class="p-3 text-center">Item</th>
-                <th class="p-3 text-right">Total</th>
-                <th class="p-3 text-center">Status</th>
-                <th class="p-3 text-center">Disetujui Oleh</th>
-                <th class="p-3 text-center">Aksi</th>
+                <th>Tanggal</th>
+                <th>Kegiatan</th>
+                <th class="text-center">Item</th>
+                <th class="text-right">Total</th>
+                <th class="text-center">Status</th>
+                <th class="text-center">Disetujui Oleh</th>
+                <th class="text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody id="tabelHistoryRAB" class="divide-y divide-slate-200 dark:divide-slate-700">
-              <tr><td colspan="7" class="p-8 text-center text-slate-400">Belum ada RAB</td></tr>
+            <tbody id="tabelHistoryRAB">
+              <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">Belum ada RAB</td></tr>
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- Modal Preview Detail RAB (History) -->
-  <div id="modalPreviewRAB" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden max-h-[90vh] flex flex-col">
-      <div class="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700 shrink-0">
-        <h3 class="text-sm font-bold text-slate-900 dark:text-white">Detail RAB</h3>
-        <button id="btnTutupPreviewRAB" class="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-500">✕</button>
-      </div>
-      <div id="previewRABHistoryContent" class="p-5 overflow-y-auto"></div>
+      </section>
     </div>
   </div>
 
-  <!-- Modal Update Status RAB -->
-  <div id="modalUpdateStatus" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700">
-      <h3 class="text-base font-bold mb-1 text-slate-900 dark:text-white">Update Status Persetujuan</h3>
-      <p class="text-xs text-slate-500 mb-4">Isi data setelah mendapat persetujuan secara offline.</p>
-      <input type="hidden" id="updateRowIndex">
-      <div class="space-y-3">
+  <!-- MODAL DETAIL RAB (HISTORY) -->
+  <div id="modalPreviewRAB" class="modal hidden">
+    <div class="modal-panel sm:max-w-2xl">
+      <div class="modal-header">
+        <h3 class="modal-title">Detail RAB</h3>
+        <button id="btnTutupPreviewRAB" type="button" class="icon-btn-sm" aria-label="Tutup">✕</button>
+      </div>
+      <div id="previewRABHistoryContent" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL UPDATE STATUS RAB -->
+  <div id="modalUpdateStatus" class="modal hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Status</label>
-          <select id="updateStatus" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none">
+          <h3 class="modal-title">Update Status Persetujuan</h3>
+          <p class="section-desc">Isi data setelah mendapat persetujuan secara offline.</p>
+        </div>
+      </div>
+      <input type="hidden" id="updateRowIndex" />
+      <div class="modal-body">
+        <div>
+          <label class="label" for="updateStatus">Status</label>
+          <select id="updateStatus" class="input">
             <option value="Diajukan">Diajukan</option>
             <option value="Disetujui">Disetujui</option>
             <option value="Ditolak">Ditolak</option>
@@ -275,45 +236,53 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
           </select>
         </div>
         <div>
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Disetujui Oleh</label>
-          <input type="text" id="updateDisetujuiOleh" placeholder="Nama pengurus"
-            class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none"/>
+          <label class="label" for="updateDisetujuiOleh">Disetujui Oleh</label>
+          <input type="text" id="updateDisetujuiOleh" placeholder="Nama pengurus" class="input" />
         </div>
       </div>
-      <div class="flex gap-2 mt-5">
-        <button id="btnBatalUpdate" class="flex-1 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl">Batal</button>
-        <button id="btnSimpanUpdate" class="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold rounded-xl">Simpan</button>
+      <div class="modal-footer">
+        <button id="btnBatalUpdate" type="button" class="btn btn-secondary flex-1">Batal</button>
+        <button id="btnSimpanUpdate" type="button" class="btn btn-primary flex-1">Simpan</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal Edit Kategori -->
-  <div id="modalEditKategori" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-700">
-      <h3 class="text-base font-bold mb-4 text-slate-900 dark:text-white">Edit Nama Kategori</h3>
-      <input type="text" id="editKategoriNama" placeholder="Nama kategori"
-        class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500 mb-4"/>
-      <div class="flex gap-2">
-        <button id="btnBatalEditKategori" class="flex-1 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl">Batal</button>
-        <button id="btnSimpanEditKategori" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold rounded-xl">Simpan</button>
+  <!-- MODAL EDIT KATEGORI -->
+  <div id="modalEditKategori" class="modal hidden">
+    <div class="modal-panel sm:max-w-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">Edit Nama Kategori</h3>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label class="label" for="editKategoriNama">Nama Kategori</label>
+          <input type="text" id="editKategoriNama" placeholder="Nama kategori" class="input" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnBatalEditKategori" type="button" class="btn btn-secondary flex-1">Batal</button>
+        <button id="btnSimpanEditKategori" type="button" class="btn btn-primary flex-1">Simpan</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal Konfirmasi Hapus -->
-  <div id="modalHapus" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-700 text-center">
-      <div class="w-12 h-12 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-3">
-        <span class="text-rose-500 text-xl font-bold">!</span>
-      </div>
-      <h3 class="text-base font-bold text-slate-900 dark:text-white mb-1">Hapus Data?</h3>
-      <p id="hapusDesc" class="text-xs text-slate-500 mb-5">Data yang dihapus tidak bisa dikembalikan.</p>
-      <div class="flex gap-2">
-        <button id="btnBatalHapus" class="flex-1 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl">Batal</button>
-        <button id="btnKonfirmasiHapus" class="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold rounded-xl">Hapus</button>
+  <!-- MODAL KONFIRMASI HAPUS -->
+  <div id="modalHapus" class="modal hidden">
+    <div class="modal-panel sm:max-w-sm">
+      <div class="modal-body text-center">
+        <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-rose-100 text-xl font-bold text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">!</div>
+        <div>
+          <h3 class="modal-title">Hapus Data?</h3>
+          <p id="hapusDesc" class="mt-1 text-sm whitespace-pre-line text-slate-500 dark:text-slate-400">Data yang dihapus tidak bisa dikembalikan.</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="btnBatalHapus" type="button" class="btn btn-secondary flex-1">Batal</button>
+          <button id="btnKonfirmasiHapus" type="button" class="btn btn-danger flex-1">Hapus</button>
+        </div>
       </div>
     </div>
   </div>
+
 
   <script is:inline>
   // @ts-nocheck
@@ -333,26 +302,16 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
   function fmt(n){ return 'Rp' + (parseFloat(n)||0).toLocaleString('id-ID'); }
   function newId(){ return Date.now() + '_' + Math.random().toString(36).slice(2,6); }
 
-  // ── THEME ─────────────────────────────────────────────────
-  var htmlEl = document.documentElement;
-  var themeBtn = document.getElementById('themeToggleBtn');
-  if(themeBtn){
-    themeBtn.innerText = htmlEl.classList.contains('dark') ? '🌙' : '☀️';
-    themeBtn.addEventListener('click', function(){
-      var d = htmlEl.classList.toggle('dark');
-      localStorage.setItem('theme', d ? 'dark' : 'light');
-      themeBtn.innerText = d ? '🌙' : '☀️';
-    });
-  }
-
   // ── TABS ──────────────────────────────────────────────────
   document.querySelectorAll('.tab-btn').forEach(function(tab){
     tab.addEventListener('click', function(){
       document.querySelectorAll('.tab-btn').forEach(function(t){
-        t.className = 'tab-btn flex-1 min-w-[110px] py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl transition-all';
+        t.className = 'tab-btn tab';
+        t.setAttribute('aria-selected', 'false');
       });
       document.querySelectorAll('.konten-tab').forEach(function(k){ k.classList.add('hidden'); });
-      tab.className = 'tab-btn flex-1 min-w-[110px] py-2.5 bg-emerald-500 text-white text-sm font-bold rounded-xl shadow-md transition-all';
+      tab.className = 'tab-btn tab tab-active';
+      tab.setAttribute('aria-selected', 'true');
       var el = document.getElementById(tab.id.replace('tab','konten'));
       if(el) el.classList.remove('hidden');
     });
@@ -408,20 +367,20 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
     var container = document.getElementById('kategoriList');
     if(!container) return;
     if(rab.kategoris.length === 0){
-      container.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">Belum ada kategori. Klik "+ Kategori" untuk menambah.</p>';
+      container.innerHTML = '<p class="py-4 text-center text-xs text-slate-400">Belum ada kategori. Klik "+ Kategori" untuk menambah.</p>';
       return;
     }
     container.innerHTML = rab.kategoris.map(function(k){
       var count = rab.items.filter(function(it){ return it.kategoriId === k.id; }).length;
-      return '<div class="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl">' +
-        '<div class="flex items-center gap-2">' +
-          '<span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>' +
-          '<span class="text-sm font-semibold text-slate-800 dark:text-slate-200">' + esc(k.nama) + '</span>' +
-          '<span class="text-xs text-slate-400">(' + count + ' item)</span>' +
+      return '<div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 pl-3 dark:border-slate-800 dark:bg-slate-950/50">' +
+        '<div class="flex min-w-0 items-center gap-2">' +
+          '<span class="size-2 shrink-0 rounded-full bg-amber-400"></span>' +
+          '<span class="truncate text-sm font-semibold text-slate-800 dark:text-slate-200">' + esc(k.nama) + '</span>' +
+          '<span class="badge badge-slate shrink-0">' + count + ' item</span>' +
         '</div>' +
-        '<div class="flex gap-1.5">' +
-          '<button onclick="openEditKategori(\'' + k.id + '\')" class="px-2 py-1 bg-amber-500/10 text-amber-600 hover:bg-amber-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Edit</button>' +
-          '<button onclick="hapusKategori(\'' + k.id + '\')" class="px-2 py-1 bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Hapus</button>' +
+        '<div class="flex shrink-0 gap-1.5">' +
+          '<button type="button" onclick="openEditKategori(\'' + k.id + '\')" class="btn btn-sm btn-secondary">Edit</button>' +
+          '<button type="button" onclick="hapusKategori(\'' + k.id + '\')" class="btn btn-sm btn-danger-soft">Hapus</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -492,36 +451,36 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
     var container = document.getElementById('rabItemsContainer');
     if(!container) return;
     if(rab.items.length === 0){
-      container.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">Belum ada item. Klik "+ Tambah Item" untuk menambah.</p>';
+      container.innerHTML = '<p class="py-4 text-center text-xs text-slate-400">Belum ada item. Klik "+ Tambah Item" untuk menambah.</p>';
       calculateTotal(); return;
     }
     container.innerHTML = rab.items.map(function(it){
-      return '<div class="grid grid-cols-2 sm:grid-cols-6 gap-2 p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl items-end" data-item-id="' + it.id + '">' +
+      return '<div class="grid grid-cols-2 items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-6 dark:border-slate-800 dark:bg-slate-950/50" data-item-id="' + it.id + '">' +
         '<div class="col-span-2 sm:col-span-2">' +
-          '<label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Kategori</label>' +
-          '<select class="rab-kategori-select w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none" data-item-id="' + it.id + '" onchange="updateItemField(\'' + it.id + '\',\'kategoriId\',this.value)">' +
+          '<label class="label">Kategori</label>' +
+          '<select class="rab-kategori-select input" data-item-id="' + it.id + '" onchange="updateItemField(\'' + it.id + '\',\'kategoriId\',this.value)">' +
             getKategoriOptions(it.kategoriId) +
           '</select>' +
         '</div>' +
         '<div class="col-span-2 sm:col-span-2">' +
-          '<label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nama Item</label>' +
-          '<input type="text" value="' + esc(it.jenis) + '" class="w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none" placeholder="Pulpen" onchange="updateItemField(\'' + it.id + '\',\'jenis\',this.value)"/>' +
+          '<label class="label">Nama Item</label>' +
+          '<input type="text" value="' + esc(it.jenis) + '" class="input" placeholder="Pulpen" onchange="updateItemField(\'' + it.id + '\',\'jenis\',this.value)"/>' +
         '</div>' +
         '<div>' +
-          '<label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Volume</label>' +
-          '<input type="number" value="' + (it.volume||'') + '" class="w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none" placeholder="1" min="0" oninput="updateItemField(\'' + it.id + '\',\'volume\',this.value)"/>' +
+          '<label class="label">Volume</label>' +
+          '<input type="number" inputmode="decimal" value="' + (it.volume||'') + '" class="input" placeholder="1" min="0" oninput="updateItemField(\'' + it.id + '\',\'volume\',this.value)"/>' +
         '</div>' +
         '<div>' +
-          '<label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Satuan</label>' +
-          '<input type="text" value="' + esc(it.satuan) + '" class="w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none" placeholder="pcs" onchange="updateItemField(\'' + it.id + '\',\'satuan\',this.value)"/>' +
+          '<label class="label">Satuan</label>' +
+          '<input type="text" value="' + esc(it.satuan) + '" class="input" placeholder="pcs" onchange="updateItemField(\'' + it.id + '\',\'satuan\',this.value)"/>' +
         '</div>' +
-        '<div class="col-span-2 sm:col-span-1">' +
-          '<label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Harga Satuan</label>' +
-          '<input type="number" value="' + (it.harga||'') + '" class="w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs outline-none" placeholder="5000" min="0" oninput="updateItemField(\'' + it.id + '\',\'harga\',this.value)"/>' +
+        '<div class="col-span-2 sm:col-span-2">' +
+          '<label class="label">Harga Satuan (Rp)</label>' +
+          '<input type="number" inputmode="numeric" value="' + (it.harga||'') + '" class="input" placeholder="5000" min="0" oninput="updateItemField(\'' + it.id + '\',\'harga\',this.value)"/>' +
         '</div>' +
-        '<div class="col-span-2 sm:col-span-6 flex justify-between items-center border-t border-slate-200 dark:border-slate-700 pt-2 mt-1">' +
-          '<span class="text-xs text-slate-500">Subtotal: <b class="text-emerald-600">' + fmt((parseFloat(it.volume)||0)*(parseFloat(it.harga)||0)) + '</b></span>' +
-          '<button onclick="hapusItem(\'' + it.id + '\')" class="px-2.5 py-1 bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Hapus Item</button>' +
+        '<div class="col-span-2 mt-1 flex items-center justify-between border-t border-slate-200 pt-2 sm:col-span-4 sm:mt-0 sm:border-0 sm:pt-0 dark:border-slate-800">' +
+          '<span class="text-xs text-slate-500 dark:text-slate-400">Subtotal: <b class="text-sm text-emerald-600 dark:text-emerald-400">' + fmt((parseFloat(it.volume)||0)*(parseFloat(it.harga)||0)) + '</b></span>' +
+          '<button type="button" onclick="hapusItem(\'' + it.id + '\')" class="btn btn-sm btn-danger-soft">Hapus Item</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -567,7 +526,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
     if(!tbody) return;
 
     if(rab.items.length === 0){
-      tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada item.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">Belum ada item.</td></tr>';
       if(tfoot) tfoot.classList.add('hidden');
       return;
     }
@@ -591,7 +550,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
     rab.kategoris.forEach(function(k){
       var kItems = grouped[k.id] || [];
       if(kItems.length === 0) return;
-      rows += '<tr class="bg-amber-50 dark:bg-amber-900/20">' +
+      rows += '<tr class="bg-amber-50 dark:bg-amber-500/10">' +
         '<td colspan="6" class="p-2 px-3 text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">▸ ' + esc(k.nama) + '</td>' +
       '</tr>';
       var subTotal = 0;
@@ -599,7 +558,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
         no++;
         var total = (parseFloat(it.volume)||0)*(parseFloat(it.harga)||0);
         grand += total; subTotal += total;
-        rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">' +
+        rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
           '<td class="p-3 pl-5 text-slate-400">' + no + '</td>' +
           '<td class="p-3 font-medium">' + esc(it.jenis||'-') + '</td>' +
           '<td class="p-3 text-right">' + (it.volume||0) + '</td>' +
@@ -608,7 +567,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
           '<td class="p-3 text-right font-semibold">' + fmt(total) + '</td>' +
         '</tr>';
       });
-      rows += '<tr class="bg-slate-50 dark:bg-slate-700/20">' +
+      rows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
         '<td colspan="5" class="p-2 px-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal ' + esc(k.nama) + '</td>' +
         '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(subTotal) + '</td>' +
       '</tr>';
@@ -617,14 +576,14 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
 
     var uncSub = 0;
     if(uncategorized.length > 0){
-      rows += '<tr class="bg-slate-100 dark:bg-slate-800">' +
+      rows += '<tr class="bg-slate-100 dark:bg-slate-800/60">' +
         '<td colspan="6" class="p-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">▸ Lain-lain (belum ada kategori)</td>' +
       '</tr>';
       uncategorized.forEach(function(it){
         no++;
         var total = (parseFloat(it.volume)||0)*(parseFloat(it.harga)||0);
         grand += total; uncSub += total;
-        rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30">' +
+        rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
           '<td class="p-3 pl-5 text-slate-400">' + no + '</td>' +
           '<td class="p-3 font-medium">' + esc(it.jenis||'-') + '</td>' +
           '<td class="p-3 text-right">' + (it.volume||0) + '</td>' +
@@ -633,7 +592,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
           '<td class="p-3 text-right font-semibold">' + fmt(total) + '</td>' +
         '</tr>';
       });
-      rows += '<tr class="bg-slate-50 dark:bg-slate-700/20">' +
+      rows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
         '<td colspan="5" class="p-2 px-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal Lain-lain</td>' +
         '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(uncSub) + '</td>' +
       '</tr>';
@@ -651,7 +610,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
       if(subtotalPerKat.length > 1){
         var headerRow = document.createElement('tr');
         headerRow.className = 'recap-row bg-slate-100 dark:bg-slate-800/60';
-        headerRow.innerHTML = '<td colspan="6" class="p-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-700">▸ Rekapitulasi Subtotal</td>';
+        headerRow.innerHTML = '<td colspan="6" class="p-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800">▸ Rekapitulasi Subtotal</td>';
         tfoot.insertBefore(headerRow, grandTotalRow);
 
         subtotalPerKat.forEach(function(s){
@@ -912,7 +871,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
 
   async function loadKeuangan(){
     var tbody = document.getElementById('tabelKeuangan');
-    if(tbody) tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-400 text-xs">Memuat data...</td></tr>';
+    if(tbody) tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">Memuat data...</td></tr>';
     try{
       var res = await fetch(API_URL);
       var data = await res.json();
@@ -927,7 +886,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
 
       if(!tbody) return;
       if(keuanganCache.length === 0){
-        tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">Belum ada transaksi</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">Belum ada transaksi</td></tr>';
         return;
       }
 
@@ -942,21 +901,21 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
         var tglStr = '-';
         try { if(tgl !== '-' && tgl) tglStr = new Date(tgl).toLocaleDateString('id-ID'); } catch(e){ tglStr = tgl; }
 
-        return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors text-xs">' +
-          '<td class="p-3">' + tglStr + '</td>' +
-          '<td class="p-3 font-medium">' + esc(ket) + '</td>' +
-          '<td class="p-3 text-right text-emerald-600 font-semibold">' + (dVal > 0 ? fmt(dVal) : '-') + '</td>' +
-          '<td class="p-3 text-right text-rose-600 font-semibold">'    + (kVal > 0 ? fmt(kVal) : '-') + '</td>' +
-          '<td class="p-3 text-right font-bold">' + fmt(sVal) + '</td>' +
-          '<td class="p-3 text-center"><div class="flex gap-1 justify-center">' +
-            '<button onclick="editTransaksi(' + rn + ')" class="px-2.5 py-1 bg-indigo-500/10 text-indigo-600 hover:bg-indigo-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Edit</button>' +
-            '<button onclick="hapusTransaksi(' + rn + ')" class="px-2.5 py-1 bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Hapus</button>' +
+        return '<tr class="text-sm">' +
+          '<td data-label="Tanggal" class="whitespace-nowrap text-slate-500 dark:text-slate-400">' + tglStr + '</td>' +
+          '<td data-label="Keterangan" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + esc(ket) + '</td>' +
+          '<td data-label="Debet" class="text-right font-semibold whitespace-nowrap text-emerald-600 dark:text-emerald-400">' + (dVal > 0 ? fmt(dVal) : '-') + '</td>' +
+          '<td data-label="Kredit" class="text-right font-semibold whitespace-nowrap text-rose-600 dark:text-rose-400">' + (kVal > 0 ? fmt(kVal) : '-') + '</td>' +
+          '<td data-label="Saldo" class="text-right font-bold whitespace-nowrap text-slate-900 dark:text-white">' + fmt(sVal) + '</td>' +
+          '<td data-label="Aksi"><div class="flex justify-end gap-1.5 sm:justify-center">' +
+            '<button type="button" onclick="editTransaksi(' + rn + ')" class="btn btn-sm btn-secondary">Edit</button>' +
+            '<button type="button" onclick="hapusTransaksi(' + rn + ')" class="btn btn-sm btn-danger-soft">Hapus</button>' +
           '</div></td>' +
         '</tr>';
       }).join('');
     } catch(e){
       console.error('[Keuangan] Error:', e);
-      if(tbody) tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-rose-400 text-xs font-semibold">Gagal memuat data.</td></tr>';
+      if(tbody) tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-sm font-semibold text-rose-500">Gagal memuat data.</td></tr>';
     }
   }
 
@@ -1002,7 +961,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
 
 async function loadHistoryRAB(){
   var tbody = document.getElementById('tabelHistoryRAB');
-  if(tbody) tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400 text-xs">Memuat data...</td></tr>';
+  if(tbody) tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">Memuat data...</td></tr>';
   try{
     var res = await fetch(API_URL);
     var data = await res.json();
@@ -1014,7 +973,7 @@ async function loadHistoryRAB(){
 
     if(!tbody) return;
     if(rabData.length===0){
-      tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400">Belum ada RAB</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">Belum ada RAB</td></tr>';
       return;
     }
 
@@ -1070,10 +1029,10 @@ async function loadHistoryRAB(){
 
     var entries = Object.values(rabHistoryCache);
     tbody.innerHTML = entries.map(function(item){
-      var sc = 'bg-slate-500/10 text-slate-600 dark:text-slate-400';
-      if(item.status==='Disetujui') sc='bg-emerald-500/10 text-emerald-600';
-      else if(item.status==='Ditolak') sc='bg-rose-500/10 text-rose-600';
-      else if(item.status==='Revisi') sc='bg-amber-500/10 text-amber-600';
+      var sc = 'badge-slate';
+      if(item.status==='Disetujui') sc='badge-emerald';
+      else if(item.status==='Ditolak') sc='badge-rose';
+      else if(item.status==='Revisi') sc='badge-amber';
       var dis    = item.disetujui.replace(/'/g,"\\'");
       var sta    = item.status.replace(/'/g,"\\'");
       var keyEsc = item.key.replace(/'/g,"\\'").replace(/"/g,'\\"');
@@ -1081,25 +1040,25 @@ async function loadHistoryRAB(){
       var tglStr = '-';
       try { if(item.tanggal) tglStr = new Date(item.tanggal).toLocaleDateString('id-ID'); } catch(e){ tglStr = item.tanggal; }
       
-      return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors text-xs">' +
-        '<td class="p-3">' + tglStr + '</td>' +
-        '<td class="p-3 font-medium">' + esc(item.kegiatan) + '</td>' +
-        '<td class="p-3 text-center text-slate-400">' + item.items.length + ' item</td>' +
-        '<td class="p-3 text-right font-bold">' + fmt(item.total) + '</td>' +
-        '<td class="p-3 text-center"><span class="px-2 py-0.5 rounded-md text-[10px] font-bold ' + sc + '">' + item.status + '</span></td>' +
-        '<td class="p-3 text-center">' + esc(item.disetujui) + '</td>' +
-        '<td class="p-3">' +
-          '<div class="flex gap-1 justify-center flex-wrap">' +
-            '<button onclick="previewRABHistory(\'' + keyEsc + '\')" class="px-2 py-1 bg-blue-500/10 text-blue-600 hover:bg-blue-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Lihat</button>' +
-            '<button onclick="downloadRABHistory(\'' + keyEsc + '\')" class="px-2 py-1 bg-slate-500/10 text-slate-600 dark:text-slate-400 hover:bg-slate-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Excel</button>' +
-            '<button onclick="openModalUpdate(' + (item.row_index || 0) + ',\'' + sta + '\',\'' + dis + '\')" class="px-2 py-1 bg-indigo-500/10 text-indigo-600 hover:bg-indigo-500 hover:text-white text-[10px] font-bold rounded-md transition-all">Status</button>' +
+      return '<tr class="text-sm">' +
+        '<td data-label="Tanggal" class="whitespace-nowrap text-slate-500 dark:text-slate-400">' + tglStr + '</td>' +
+        '<td data-label="Kegiatan" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + esc(item.kegiatan) + '</td>' +
+        '<td data-label="Item" class="text-slate-500 sm:text-center dark:text-slate-400">' + item.items.length + ' item</td>' +
+        '<td data-label="Total" class="text-right font-bold whitespace-nowrap text-slate-900 dark:text-white">' + fmt(item.total) + '</td>' +
+        '<td data-label="Status" class="sm:text-center"><span class="badge ' + sc + '">' + item.status + '</span></td>' +
+        '<td data-label="Disetujui Oleh" class="sm:text-center">' + esc(item.disetujui) + '</td>' +
+        '<td data-label="Aksi">' +
+          '<div class="flex flex-wrap justify-end gap-1.5 sm:justify-center">' +
+            '<button type="button" onclick="previewRABHistory(\'' + keyEsc + '\')" class="btn btn-sm btn-secondary">Lihat</button>' +
+            '<button type="button" onclick="downloadRABHistory(\'' + keyEsc + '\')" class="btn btn-sm btn-secondary">Excel</button>' +
+            '<button type="button" onclick="openModalUpdate(' + (item.row_index || 0) + ',\'' + sta + '\',\'' + dis + '\')" class="btn btn-sm btn-primary">Status</button>' +
           '</div>' +
         '</td>' +
       '</tr>';
     }).join('');
   } catch(e){
     console.error('[RAB] Error:', e);
-    if(tbody) tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-rose-400 text-xs font-semibold">Gagal memuat data.</td></tr>';
+    if(tbody) tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-sm font-semibold text-rose-500">Gagal memuat data.</td></tr>';
   }
 }
 
@@ -1109,10 +1068,10 @@ function previewRABHistory(key){
   var entry = rabHistoryCache[key];
   if(!entry) return;
 
-  var sc = 'bg-slate-500/10 text-slate-600';
-  if(entry.status==='Disetujui') sc='bg-emerald-500/10 text-emerald-600';
-  else if(entry.status==='Ditolak') sc='bg-rose-500/10 text-rose-600';
-  else if(entry.status==='Revisi') sc='bg-amber-500/10 text-amber-600';
+  var sc = 'badge-slate';
+  if(entry.status==='Disetujui') sc='badge-emerald';
+  else if(entry.status==='Ditolak') sc='badge-rose';
+  else if(entry.status==='Revisi') sc='badge-amber';
 
   // 🔥 Group items by kategori (preserve urutan kategori)
   var grouped = {};
@@ -1138,7 +1097,7 @@ function previewRABHistory(key){
     if(kItems.length === 0) return;
 
     // Header kategori
-    rows += '<tr class="bg-amber-50 dark:bg-amber-900/20">' +
+    rows += '<tr class="bg-amber-50 dark:bg-amber-500/10">' +
       '<td colspan="6" class="p-2 px-3 text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">▸ ' + esc(katNama) + '</td>' +
     '</tr>';
 
@@ -1147,7 +1106,7 @@ function previewRABHistory(key){
       no++;
       grand += it.total;
       subTotal += it.total;
-      rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 text-xs">' +
+      rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
         '<td class="p-2 pl-5 text-slate-400">' + no + '</td>' +
         '<td class="p-2 font-medium">' + esc(it.jenis) + '</td>' +
         '<td class="p-2 text-right">' + (it.volume||'-') + '</td>' +
@@ -1158,7 +1117,7 @@ function previewRABHistory(key){
     });
 
     // Subtotal kategori
-    rows += '<tr class="bg-slate-50 dark:bg-slate-700/20">' +
+    rows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
       '<td colspan="5" class="p-2 px-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal ' + esc(katNama) + '</td>' +
       '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(subTotal) + '</td>' +
     '</tr>';
@@ -1167,7 +1126,7 @@ function previewRABHistory(key){
 
   // Item tanpa kategori
   if(uncategorized.length > 0){
-    rows += '<tr class="bg-slate-100 dark:bg-slate-800">' +
+    rows += '<tr class="bg-slate-100 dark:bg-slate-800/60">' +
       '<td colspan="6" class="p-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">▸ Lain-lain</td>' +
     '</tr>';
     var uncSub = 0;
@@ -1175,7 +1134,7 @@ function previewRABHistory(key){
       no++;
       grand += it.total;
       uncSub += it.total;
-      rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 text-xs">' +
+      rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
         '<td class="p-2 pl-5 text-slate-400">' + no + '</td>' +
         '<td class="p-2 font-medium">' + esc(it.jenis || it.jenisFull) + '</td>' +
         '<td class="p-2 text-right">' + (it.volume||'-') + '</td>' +
@@ -1184,7 +1143,7 @@ function previewRABHistory(key){
         '<td class="p-2 text-right font-semibold">' + fmt(it.total) + '</td>' +
       '</tr>';
     });
-    rows += '<tr class="bg-slate-50 dark:bg-slate-700/20">' +
+    rows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
       '<td colspan="5" class="p-2 px-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal Lain-lain</td>' +
       '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(uncSub) + '</td>' +
     '</tr>';
@@ -1195,7 +1154,7 @@ function previewRABHistory(key){
   var recapRows = '';
   if(subtotalPerKat.length > 1){
     recapRows = '<tr class="bg-slate-100 dark:bg-slate-800/60">' +
-      '<td colspan="6" class="p-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-700">▸ Rekapitulasi Subtotal</td>' +
+      '<td colspan="6" class="p-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800">▸ Rekapitulasi Subtotal</td>' +
     '</tr>';
     subtotalPerKat.forEach(function(s){
       recapRows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
@@ -1210,17 +1169,17 @@ function previewRABHistory(key){
 
   var previewEl = document.getElementById('previewRABHistoryContent');
   if(previewEl) previewEl.innerHTML =
-    '<div class="mb-4">' +
+    '<div>' +
       '<div class="text-base font-bold text-slate-900 dark:text-white">' + esc(entry.kegiatan) + '</div>' +
-      '<div class="flex items-center gap-2 mt-1 flex-wrap">' +
-        '<span class="text-xs text-slate-500">' + tglStr + '</span>' +
-        '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ' + sc + '">' + entry.status + '</span>' +
+      '<div class="mt-1 flex flex-wrap items-center gap-2">' +
+        '<span class="text-xs text-slate-500 dark:text-slate-400">' + tglStr + '</span>' +
+        '<span class="badge ' + sc + '">' + entry.status + '</span>' +
         (entry.disetujui !== '-' ? '<span class="text-xs text-slate-400">✓ Disetujui: <b>' + esc(entry.disetujui) + '</b></span>' : '') +
       '</div>' +
     '</div>' +
-    '<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 mb-4">' +
-      '<table class="w-full text-xs min-w-[480px]">' +
-        '<thead class="bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold uppercase">' +
+    '<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">' +
+      '<table class="w-full min-w-[480px] text-xs">' +
+        '<thead class="bg-slate-50 font-bold text-slate-500 uppercase dark:bg-slate-800/60 dark:text-slate-400">' +
           '<tr>' +
             '<th class="p-2 text-left">No</th>' +
             '<th class="p-2 text-left">Nama Item</th>' +
@@ -1230,17 +1189,17 @@ function previewRABHistory(key){
             '<th class="p-2 text-right">Total</th>' +
           '</tr>' +
         '</thead>' +
-        '<tbody>' + rows + '</tbody>' +
+        '<tbody class="divide-y divide-slate-100 dark:divide-slate-800">' + rows + '</tbody>' +
         '<tfoot>' +
           recapRows +
-          '<tr class="bg-emerald-50 dark:bg-emerald-900/20 font-bold border-t-2 border-emerald-400 dark:border-emerald-700">' +
-            '<td colspan="5" class="p-2 text-right text-xs text-slate-600 dark:text-slate-400 uppercase tracking-wider">Total Keseluruhan</td>' +
+          '<tr class="border-t-2 border-emerald-400 bg-emerald-50 font-bold dark:border-emerald-500/40 dark:bg-emerald-500/10">' +
+            '<td colspan="5" class="p-2 text-right text-xs tracking-wider text-slate-600 uppercase dark:text-slate-400">Total Keseluruhan</td>' +
             '<td class="p-2 text-right text-emerald-700 dark:text-emerald-400">' + fmt(grand) + '</td>' +
           '</tr>' +
         '</tfoot>' +
       '</table>' +
     '</div>' +
-    '<button onclick="downloadRABHistory(\'' + key.replace(/'/g,"\\'") + '\')" class="w-full py-2.5 bg-blue-500 hover:bg-blue-600 text-white text-sm font-bold rounded-xl transition-all">📊 Download Excel</button>';
+    '<button type="button" onclick="downloadRABHistory(\'' + key.replace(/'/g,"\\'") + '\')" class="btn btn-primary btn-block">📊 Download Excel</button>';
 
   modal('modalPreviewRAB', true);
 }
@@ -1392,5 +1351,4 @@ function downloadRABHistory(key){
   loadHistoryRAB();
   loadKeuangan();
   </script>
-</body>
-</html>
+</AppLayout>

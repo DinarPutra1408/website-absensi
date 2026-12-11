@@ -1,0 +1,185 @@
+---
+import '../styles/global.css';
+
+export type Role = 'admin' | 'ketua' | 'sekretaris' | 'bendahara' | 'user';
+
+interface Props {
+  title: string;
+  role?: Role;
+  nama?: string;
+  /** Keterangan tambahan di badge role, mis. nama kelompok ketua */
+  roleNote?: string;
+  heading?: string;
+  subheading?: string;
+  /** Lebar konten: md (HP-first, 1 kolom) | lg | xl (dashboard pengurus) */
+  width?: 'md' | 'lg' | 'xl';
+  showHeader?: boolean;
+  bodyAttrs?: Record<string, string>;
+}
+
+const {
+  title,
+  role,
+  nama = '',
+  roleNote = '',
+  heading,
+  subheading,
+  width = 'xl',
+  showHeader = true,
+  bodyAttrs = {},
+} = Astro.props;
+
+const ROLES: Record<Role, { label: string; panel: string; badge: string; dot: string; avatar: string }> = {
+  admin:      { label: 'Admin',      panel: 'Panel Admin',      badge: 'badge-rose',    dot: 'bg-rose-500',    avatar: 'from-rose-500 to-orange-500' },
+  ketua:      { label: 'Ketua',      panel: 'Panel Ketua',      badge: 'badge-amber',   dot: 'bg-amber-500',   avatar: 'from-amber-500 to-orange-500' },
+  sekretaris: { label: 'Sekretaris', panel: 'Panel Sekretaris', badge: 'badge-violet',  dot: 'bg-violet-500',  avatar: 'from-violet-500 to-indigo-500' },
+  bendahara:  { label: 'Bendahara',  panel: 'Panel Bendahara',  badge: 'badge-emerald', dot: 'bg-emerald-500', avatar: 'from-emerald-500 to-teal-500' },
+  user:       { label: 'Anggota',    panel: 'Kartu Anggota',    badge: 'badge-indigo',  dot: 'bg-indigo-500',  avatar: 'from-indigo-500 to-violet-500' },
+};
+
+const roleCfg = role ? ROLES[role] : null;
+const maxW = { md: 'max-w-3xl', lg: 'max-w-5xl', xl: 'max-w-6xl' }[width];
+const inisial = (nama || '?').trim().charAt(0).toUpperCase();
+const hasHeroActions = Astro.slots.has('hero-actions');
+---
+
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#020617" />
+  <title>{title}</title>
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MM Tandes" />
+  <link rel="apple-touch-icon" href="/pwa-192x192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Terapkan tema sebelum halaman tampil (mencegah kedip putih) -->
+  <script is:inline>
+    (function () {
+      var dark = (localStorage.getItem('theme') || 'dark') !== 'light';
+      document.documentElement.classList.toggle('dark', dark);
+    })();
+  </script>
+
+  <slot name="head" />
+</head>
+<body {...bodyAttrs}>
+  {showHeader && (
+    <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/80">
+      <div class={`app-container ${maxW} flex h-16 items-center gap-3`}>
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg shadow-md shadow-indigo-500/30">🕌</span>
+          <div class="min-w-0 leading-tight">
+            <div class="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">MM Tandes Barat</div>
+            <div class="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">{roleCfg?.panel ?? 'Sistem Absensi'}</div>
+          </div>
+        </div>
+
+        <div class="ml-auto flex items-center gap-2">
+          <slot name="header-actions" />
+
+          {roleCfg && nama && (
+            <div class="hidden items-center gap-2.5 rounded-xl border border-slate-200 bg-white py-1 pr-3 pl-1 md:flex dark:border-slate-800 dark:bg-slate-900">
+              <span class={`flex size-8 items-center justify-center rounded-lg bg-gradient-to-br ${roleCfg.avatar} text-sm font-bold text-white`}>{inisial}</span>
+              <div class="leading-tight">
+                <div class="max-w-[11rem] truncate text-xs font-bold text-slate-900 dark:text-white">{nama}</div>
+                <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400">{roleCfg.label}{roleNote && ` · ${roleNote}`}</div>
+              </div>
+            </div>
+          )}
+
+          <button type="button" id="appThemeToggle" class="icon-btn" aria-label="Ganti tema terang/gelap" title="Ganti tema">
+            <svg class="hidden size-5 dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path></svg>
+            <svg class="size-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          </button>
+
+          <button type="button" data-logout class="btn btn-danger-soft h-10 px-3" aria-label="Keluar" title="Keluar">
+            <svg class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"></path></svg>
+            <span class="hidden sm:inline">Keluar</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  )}
+
+  <main class={showHeader ? `app-container ${maxW} pt-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:pt-8` : ''}>
+    {heading && (
+      <section class="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+        <div class="min-w-0">
+          {roleCfg && (
+            <span class={`badge ${roleCfg.badge}`}>
+              <span class={`size-1.5 rounded-full ${roleCfg.dot}`}></span>
+              {roleCfg.label}{roleNote && ` · ${roleNote}`}
+            </span>
+          )}
+          <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">{heading}</h1>
+          {subheading && <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{subheading}</p>}
+        </div>
+        {hasHeroActions && (
+          <div class="flex flex-wrap gap-2">
+            <slot name="hero-actions" />
+          </div>
+        )}
+      </section>
+    )}
+
+    <slot />
+  </main>
+
+  <script is:inline>
+    (function () {
+      var root = document.documentElement;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      function syncThemeColor() {
+        if (meta) meta.setAttribute('content', root.classList.contains('dark') ? '#020617' : '#f8fafc');
+      }
+      syncThemeColor();
+
+      var themeBtn = document.getElementById('appThemeToggle');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          var dark = root.classList.toggle('dark');
+          localStorage.setItem('theme', dark ? 'dark' : 'light');
+          syncThemeColor();
+        });
+      }
+
+      // Modal (.modal): tutup dengan klik area gelap atau tombol Esc.
+      // Modal yang tampil lewat style="display" (kartu login) sengaja tidak ikut.
+      function tutupModal(m) {
+        if (!m || m.style.display || m.dataset.noDismiss !== undefined) return;
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t && t.classList && t.classList.contains('modal')) tutupModal(t);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('.modal').forEach(function (m) {
+          if (!m.classList.contains('hidden')) tutupModal(m);
+        });
+      });
+
+      document.querySelectorAll('[data-logout]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (!confirm('Keluar dari akun ini? Kamu perlu login lagi untuk masuk.')) return;
+          localStorage.removeItem('mm_login_data');
+          window.location.href = '/';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 ---
 // PENTING: Semua import WAJIB berada di paling atas agar tidak error esbuild
-import '../../global.css';
+import AppLayout from '../../layouts/AppLayout.astro';
 
 // Menggunakan standar bawaan Astro untuk membaca Env dari Vercel
 const DIRECT_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
@@ -65,239 +65,221 @@ try {
 }
 ---
 
-<!DOCTYPE html>
-<html lang="id" class="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Utama Kontrol - Absensi Muda Mudi Tandes Barat</title>
+<AppLayout
+  title="Panel Admin · Absensi MM Tandes Barat"
+  role="admin"
+  nama={adminNama}
+  heading="Panel Absensi"
+  subheading="Catat kehadiran, kelola anggota, dan kirim rekap harian."
+>
+  <Fragment slot="head">
+    <script is:inline src="https://unpkg.com/html5-qrcode"></script>
+    <style is:global>
+      #reader { border: none !important; width: 100% !important; }
+      #reader video { border-radius: 12px !important; object-fit: cover !important; width: 100% !important; max-height: 340px !important; background: #000; }
+      #reader__dashboard_section_csr button, #reader__dashboard_section_swaplink, #reader button {
+        background-color: #4f46e5 !important; color: #fff !important; border-radius: 12px !important; padding: 10px 18px !important; font-weight: 600 !important; font-size: 14px !important; border: none !important; cursor: pointer !important; margin: 8px auto !important; text-decoration: none !important; display: inline-block; transition: background-color .15s;
+      }
+      #reader button:hover { background-color: #4338ca !important; }
+      #reader select { padding: 8px 10px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; max-width: 100%; }
+      #reader span, #reader__status_span { color: inherit !important; }
+      #reader img[alt="Info icon"], #reader img[alt="Camera based scan"] { display: none !important; }
+      .highlight-match { background-color: rgba(99, 102, 241, 0.25); color: inherit; padding: 0 2px; border-radius: 3px; font-weight: 700; }
+    </style>
+  </Fragment>
 
-  <link rel="manifest" href="/manifest.webmanifest" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="MM Tandes" />
-<link rel="apple-touch-icon" href="/pwa-192x192.png" />
-  
-  <script is:inline src="https://cdn.tailwindcss.com"></script>
-  <script is:inline>
-    tailwind.config = { darkMode: 'class' }
-    const savedTheme = localStorage.getItem('theme') || 'dark';
-    if (savedTheme === 'light') document.documentElement.classList.remove('dark');
-    else document.documentElement.classList.add('dark');
-  </script>
-  <script is:inline src="https://unpkg.com/html5-qrcode"></script>
-  
-  <style is:global>
-    #reader { border: none !important; width: 100% !important; }
-    #reader video { border-radius: 12px !important; object-fit: cover !important; width: 100% !important; max-height: 320px !important; background: #000; }
-    #reader__dashboard_section_csr button, #reader__dashboard_section_swaplink, button img {
-      background-color: #4f46e5 !important; color: white !important; border-radius: 10px !important; padding: 10px 20px !important; font-weight: 600 !important; border: none !important; cursor: pointer !important; margin: 8px auto !important; transition: all 0.2s;
-    }
-    /* Highlight text yang di-search */
-    .highlight-match {
-      background-color: rgba(99, 102, 241, 0.25);
-      color: inherit;
-      padding: 0 2px;
-      border-radius: 3px;
-      font-weight: 700;
-    }
-  </style>
-</head>
-<body class="bg-slate-50 text-slate-950 dark:bg-[#090d16] dark:text-slate-100 min-h-screen p-3 md:p-8 font-sans transition-colors duration-300">
-  
-  <div class="max-w-6xl mx-auto" id="adminDashboard" data-api={DIRECT_API_URL}>
-    
-    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-5 mb-6 border-b border-slate-200 dark:border-slate-800">
-      <div>
-        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Panel Utama <span class="text-indigo-600 dark:text-indigo-400">Absensi</span></h1>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Absensi MM Desa Tandes Barat.</p>
-      </div>
-      <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-        <button id="themeToggleBtn" class="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-lg hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm transition-all">🌙</button>
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-slate-600 dark:text-slate-400">Admin: <b class="text-slate-900 dark:text-slate-200">{adminNama}</b></span>
-          <a href="/" class="px-3 py-1.5 bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold rounded-xl shadow-md transition-all">Keluar</a>
-        </div>
-      </div>
-    </header>
+  <Fragment slot="hero-actions">
+    <button id="btnRefreshHalaman" type="button" class="btn btn-secondary">
+      <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+      Refresh
+    </button>
+    <button id="btnKirimWA" type="button" class="btn btn-whatsapp">📲 Kirim Rekap WA</button>
+    <button id="btnResetMassalHariIni" type="button" class="btn btn-danger-soft">⚠️ Reset Hari Ini</button>
+  </Fragment>
 
-    <div class="flex flex-col gap-3 mb-6">
-      <div class="grid grid-cols-3 gap-3">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm relative overflow-hidden before:content-[''] before:absolute before:left-0 before:top-0 before:h-full before:w-1 before:bg-blue-500">
-          <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">Rerata Hadir</h3>
-          <div class="text-xl md:text-3xl font-extrabold text-slate-900 dark:text-white">{globalHadirPct}%</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm relative overflow-hidden before:content-[''] before:absolute before:left-0 before:top-0 before:h-full before:w-1 before:bg-emerald-500">
-          <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">Hadir Hari Ini</h3>
-          <div class="text-xl md:text-3xl font-extrabold text-slate-900 dark:text-white">{totalHadirHariIni} <span class="text-xs font-medium text-slate-400">Jiwa</span></div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm relative overflow-hidden before:content-[''] before:absolute before:left-0 before:top-0 before:h-full before:w-1 before:bg-amber-500">
-          <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">Izin Hari Ini</h3>
-          <div class="text-xl md:text-3xl font-extrabold text-slate-900 dark:text-white">{totalIzinHariIni} <span class="text-xs font-medium text-slate-400">Jiwa</span></div>
-        </div>
-      </div>
+  <div id="adminDashboard" data-api={DIRECT_API_URL} class="space-y-4 sm:space-y-6">
 
-      <div class="grid grid-cols-3 gap-2">
-        <button id="btnRefreshHalaman" class="py-2.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5">
-          🔄 Refresh Data
-        </button>
-        <button id="btnKirimWA" class="py-2.5 bg-green-500 hover:bg-green-600 text-white text-xs font-bold rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5">
-          📲 Kirim Rekap WA
-        </button>
-        <button id="btnResetMassalHariIni" class="py-2.5 bg-rose-500/10 hover:bg-rose-600 text-rose-500 hover:text-white text-xs font-bold rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 border border-rose-500/20">
-          ⚠️ Reset Massal
-        </button>
+    <!-- STATISTIK -->
+    <div class="grid grid-cols-3 gap-3 sm:gap-4">
+      <div class="stat-card">
+        <span class="stat-accent bg-indigo-500"></span>
+        <div class="stat-label">Rerata Hadir</div>
+        <div class="stat-value">{globalHadirPct}%</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-accent bg-emerald-500"></span>
+        <div class="stat-label">Hadir</div>
+        <div class="stat-value">{totalHadirHariIni} <span class="text-xs font-medium text-slate-400">orang</span></div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-accent bg-amber-500"></span>
+        <div class="stat-label">Izin</div>
+        <div class="stat-value">{totalIzinHariIni} <span class="text-xs font-medium text-slate-400">orang</span></div>
       </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
-      <div class="lg:col-span-7 lg:order-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 md:p-6 rounded-2xl shadow-sm flex flex-col justify-between">
-        <div>
-          <h2 class="text-sm md:text-base font-bold border-l-4 border-emerald-500 pl-2.5 text-slate-900 dark:text-white">Scan Kartu QR Muda Mudi</h2>
-          <p class="text-[11px] text-slate-400 dark:text-slate-500 mb-4">Arahkan barcode kartu ke kamera untuk absensi otomatis.</p>
-        </div>
-        <div class="w-full bg-slate-100 dark:bg-slate-950 rounded-xl p-2 md:p-4 border border-slate-200 dark:border-slate-800 flex items-center justify-center min-h-[220px]">
-          <div id="reader"></div>
-        </div>
-      </div>
-
-      <div class="lg:col-span-5 lg:order-1 flex flex-col gap-6">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 md:p-6 rounded-2xl shadow-sm">
-          <h2 class="text-sm md:text-base font-bold mb-1 border-l-4 border-indigo-500 pl-2.5 text-slate-900 dark:text-white">Ketik Nama / Absen Cepat</h2>
-          <p class="text-[11px] text-slate-400 dark:text-slate-500 mb-3">Klik nama untuk langsung absen (Hadir/Izin).</p>
-          
-          <div class="relative mb-4">
-            <input type="text" id="search_nama" placeholder="Cari nama muda mudi..." class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs md:text-sm outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all font-semibold" autocomplete="off"/>
-            
-            <div id="search_results_container" class="hidden mt-2 max-h-72 overflow-y-auto border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl p-1.5 divide-y divide-slate-100 dark:divide-slate-800 shadow-2xl z-50 relative">
+    <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
+      <!-- SCANNER QR -->
+      <section class="card flex flex-col lg:order-2 lg:col-span-7">
+        <div class="card-header flex-row items-center">
+          <div class="flex items-center gap-3">
+            <div class="section-icon">📷</div>
+            <div>
+              <h2 class="section-title">Scan Kartu QR</h2>
+              <p class="section-desc">Arahkan QR kartu anggota ke kamera untuk absen otomatis.</p>
             </div>
           </div>
-
-          <div class="border-t border-dashed border-slate-200 dark:border-slate-800 my-4 pt-3">
-            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Atau Tambah Data Baru</span>
-          </div>
-
-          <form id="addUserForm" class="space-y-3">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-400 dark:text-slate-400 mb-1">Nama Lengkap</label>
-              <input type="text" id="add_nama" placeholder="Nama anak baru..." required class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all"/>
-            </div>
-            
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-400 dark:text-slate-400 mb-1">Gender</label>
-                <select id="add_gender" required class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 font-medium">
-                  <option value="Laki-laki">Laki-laki</option>
-                  <option value="Perempuan">Perempuan</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-400 dark:text-slate-400 mb-1">Asal Kelompok</label>
-                <select id="add_kelompok" required class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all font-medium">
-                  <option value="Manukan 2">Manukan 2</option>
-                  <option value="Manukan 1">Manukan 1</option>
-                  <option value="Candi Lontar">Candi Lontar</option>
-                  <option value="Wonorejo">Wonorejo</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-400 dark:text-slate-400 mb-1">ID Kartu (Opsional)</label>
-              <input type="text" id="add_id" placeholder="Misal: USR007" class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all"/>
-            </div>
-            <button type="submit" id="submitBtn" class="w-full p-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs rounded-xl shadow-md transition-all">+ Simpan Baru</button>
-          </form>
         </div>
+        <div class="card-body flex-1">
+          <div class="surface-muted flex min-h-[240px] items-center justify-center p-2 text-sm sm:p-4">
+            <div id="reader"></div>
+          </div>
+        </div>
+      </section>
 
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 md:p-6 rounded-2xl shadow-sm">
-          <h2 class="text-sm md:text-base font-bold mb-3 border-l-4 border-indigo-500 pl-2.5 text-slate-900 dark:text-white">Target Sebulan (Jumlah Pengajian)</h2>
-          <form id="settingsForm" class="space-y-3">
+      <div class="flex flex-col gap-4 sm:gap-6 lg:order-1 lg:col-span-5">
+        <!-- ABSEN CEPAT + TAMBAH ANGGOTA -->
+        <section class="card">
+          <div class="card-header flex-row items-center">
             <div class="flex items-center gap-3">
-              <input type="number" id="target_harian" value={targetNgajiPusat} required min="1" class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all"/>
-              <button type="submit" class="w-auto whitespace-nowrap px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-md transition-all">Update</button>
+              <div class="section-icon">⚡</div>
+              <div>
+                <h2 class="section-title">Absen Cepat</h2>
+                <p class="section-desc">Cari nama, lalu pilih Hadir atau Izin.</p>
+              </div>
             </div>
+          </div>
+          <div class="card-body space-y-5">
+            <div>
+              <div class="relative">
+                <svg class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                <input type="text" id="search_nama" placeholder="Cari nama atau ID anggota..." class="input pl-10" autocomplete="off" />
+              </div>
+              <div id="search_results_container" class="relative z-30 mt-2 hidden max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900"></div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <span class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></span>
+              <span class="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Tambah anggota baru</span>
+              <span class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></span>
+            </div>
+
+            <form id="addUserForm" class="space-y-3">
+              <div>
+                <label class="label" for="add_nama">Nama Lengkap</label>
+                <input type="text" id="add_nama" placeholder="Nama anggota baru" required class="input" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="label" for="add_gender">Gender</label>
+                  <select id="add_gender" required class="input">
+                    <option value="Laki-laki">Laki-laki</option>
+                    <option value="Perempuan">Perempuan</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="add_kelompok">Kelompok</label>
+                  <select id="add_kelompok" required class="input">
+                    <option value="Manukan 2">Manukan 2</option>
+                    <option value="Manukan 1">Manukan 1</option>
+                    <option value="Candi Lontar">Candi Lontar</option>
+                    <option value="Wonorejo">Wonorejo</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="label" for="add_id">ID Kartu <span class="font-normal text-slate-400">(opsional)</span></label>
+                <input type="text" id="add_id" placeholder="Misal: USR007" class="input" />
+              </div>
+              <button type="submit" id="submitBtn" class="btn btn-primary btn-block">+ Simpan Anggota</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- TARGET BULANAN -->
+        <section class="card card-body">
+          <h2 class="section-title">Target Sebulan</h2>
+          <p class="section-desc mb-3">Jumlah pengajian yang wajib dihadiri tiap bulan.</p>
+          <form id="settingsForm" class="flex items-center gap-2">
+            <input type="number" id="target_harian" value={targetNgajiPusat} required min="1" class="input" />
+            <button type="submit" class="btn btn-primary">Simpan</button>
           </form>
-        </div>
+        </section>
       </div>
     </div>
 
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm mb-8">
-      
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
+    <!-- TABEL KEHADIRAN -->
+    <section class="card overflow-hidden">
+      <div class="card-header">
         <div>
-          <h2 class="text-sm md:text-base font-bold border-l-4 border-emerald-500 pl-2.5 text-slate-900 dark:text-white">Daftar Kehadiran & Izin Hari Ini</h2>
-          <p id="filterStatusLabel" class="text-xs font-bold text-amber-600 dark:text-amber-400 mt-1 ml-3 hidden">Filter aktif diterapkan</p>
+          <h2 class="section-title">Kehadiran &amp; Izin Hari Ini</h2>
+          <p id="filterStatusLabel" class="mt-1 hidden text-xs font-semibold text-amber-600 dark:text-amber-400">Filter aktif diterapkan</p>
         </div>
 
-        <div class="hidden md:flex items-center gap-3 bg-slate-50 dark:bg-slate-950 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-          <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px]">⚡Filter:</span>
-          <select id="desktopFilterGender" class="p-1.5 bg-white dark:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white outline-none font-semibold">
+        <div class="hidden items-center gap-2 md:flex">
+          <select id="desktopFilterGender" class="input w-auto py-2">
             <option value="Semua">Semua Gender</option>
             <option value="Laki-laki">Laki-laki</option>
             <option value="Perempuan">Perempuan</option>
           </select>
-          <select id="desktopFilterKelompok" class="p-1.5 bg-white dark:bg-slate-800 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white outline-none font-semibold">
+          <select id="desktopFilterKelompok" class="input w-auto py-2">
             <option value="Semua">Semua Kelompok</option>
             <option value="Candi Lontar">Candi Lontar</option>
             <option value="Manukan 1">Manukan 1</option>
             <option value="Manukan 2">Manukan 2</option>
             <option value="Wonorejo">Wonorejo</option>
           </select>
-          <button class="btn-clear-filter px-2 py-1 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold rounded-lg hover:bg-rose-500 hover:text-white transition-all">Clear</button>
+          <button type="button" class="btn-clear-filter btn btn-ghost">Reset</button>
         </div>
 
-        <div class="block md:hidden w-full">
-          <button id="openMobileFilterBtn" class="w-full py-2.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
-            🔍 Filter Kelompok / Gender
+        <div class="w-full md:hidden">
+          <button type="button" id="openMobileFilterBtn" class="btn btn-secondary btn-block">
+            <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18l-7 8v6l-4 2v-8L3 4z"></path></svg>
+            Filter Kelompok / Gender
           </button>
         </div>
       </div>
 
-      <div class="overflow-x-auto w-full rounded-xl border border-slate-100 dark:border-slate-800">
-        <table class="w-full text-left border-collapse min-w-[650px]">
+      <div class="table-wrap">
+        <table class="table table-stack sm:min-w-[650px]">
           <thead>
-            <tr class="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
-              <th class="p-3.5">ID Kartu</th>
-              <th class="p-3.5">Nama</th>
-              <th class="p-3.5">Gender</th>
-              <th class="p-3.5">Kelompok</th>
-              <th class="p-3.5">Status</th>
-              <th class="p-3.5">Total Akumulasi</th>
-              <th class="p-3.5 text-center">Aksi</th>
+            <tr>
+              <th>ID Kartu</th>
+              <th>Nama</th>
+              <th>Gender</th>
+              <th>Kelompok</th>
+              <th>Status</th>
+              <th>Total</th>
+              <th class="text-center">Aksi</th>
             </tr>
           </thead>
-          <tbody id="bodyTabelHadir" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          <tbody id="bodyTabelHadir"></tbody>
         </table>
       </div>
-    </div>
+    </section>
   </div>
 
-  <div id="mobileFilterModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-[999] opacity-0 pointer-events-none transition-opacity duration-300 flex items-end justify-center">
-    <div id="mobileFilterContent" class="w-full bg-white dark:bg-slate-900 rounded-t-3xl p-5 space-y-4 max-w-md border-t border-slate-200 dark:border-slate-800 shadow-2xl transform translate-y-full transition-transform duration-300">
-      
-      <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-2">
-        <div class="flex items-center gap-2">
-          <span class="text-sm">⚡</span>
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Filter Kolom</h3>
-        </div>
-        <button id="closeMobileFilterBtn" class="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-500 dark:text-slate-400">✕</button>
+  <!-- FILTER (HP) — bottom sheet -->
+  <div id="mobileFilterModal" class="pointer-events-none fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 opacity-0 backdrop-blur-sm transition-opacity duration-300">
+    <div id="mobileFilterContent" class="w-full max-w-md translate-y-full transform space-y-4 rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 dark:border-slate-800 dark:bg-slate-900">
+      <div class="mx-auto h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+      <div class="flex items-center justify-between">
+        <h3 class="modal-title">Filter Daftar</h3>
+        <button type="button" id="closeMobileFilterBtn" class="icon-btn-sm" aria-label="Tutup">✕</button>
       </div>
 
       <div class="space-y-3">
         <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Pilih Gender</label>
-          <select id="mobileFilterGender" class="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold rounded-xl text-slate-900 dark:text-white outline-none">
+          <label class="label" for="mobileFilterGender">Gender</label>
+          <select id="mobileFilterGender" class="input">
             <option value="Semua">Semua Gender</option>
             <option value="Laki-laki">Hanya Laki-laki</option>
             <option value="Perempuan">Hanya Perempuan</option>
           </select>
         </div>
-
         <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Pilih Asal Kelompok</label>
-          <select id="mobileFilterKelompok" class="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold rounded-xl text-slate-900 dark:text-white outline-none">
+          <label class="label" for="mobileFilterKelompok">Kelompok</label>
+          <select id="mobileFilterKelompok" class="input">
             <option value="Semua">Semua Kelompok</option>
             <option value="Candi Lontar">Candi Lontar</option>
             <option value="Manukan 1">Manukan 1</option>
@@ -307,9 +289,9 @@ try {
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2 pt-2">
-        <button class="btn-clear-filter w-full py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition-all">Reset</button>
-        <button id="applyMobileFilterBtn" class="w-full py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold transition-all shadow-md">Terapkan</button>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" class="btn-clear-filter btn btn-secondary">Reset</button>
+        <button type="button" id="applyMobileFilterBtn" class="btn btn-primary">Terapkan</button>
       </div>
     </div>
   </div>
@@ -317,64 +299,46 @@ try {
   <div id="user_db_payload" data-json={JSON.stringify(databaseSemuaUser)}></div>
   <div id="hadir_hari_ini_payload" data-json={JSON.stringify(awalHadirHariIni)}></div>
 
-  <!-- Modal Profil User -->
-  <div id="modalProfilUser" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[999] hidden items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-sm shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-      <!-- Header -->
-      <div class="bg-indigo-600 p-5 text-white relative">
-        <button id="btnTutupProfil" class="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all">✕</button>
-        <div id="profilNama" class="text-lg font-extrabold tracking-tight">-</div>
-        <div id="profilId" class="text-xs font-mono text-indigo-200 mt-0.5">-</div>
-        <div class="flex items-center gap-2 mt-2">
-          <span id="profilGenderBadge" class="px-2 py-0.5 bg-white/20 text-white text-[10px] font-bold rounded-full">-</span>
-          <span id="profilKelompokBadge" class="px-2 py-0.5 bg-white/20 text-white text-[10px] font-bold rounded-full">-</span>
+  <!-- MODAL PROFIL ANGGOTA -->
+  <div id="modalProfilUser" class="modal z-[70] hidden">
+    <div class="modal-panel sm:max-w-sm">
+      <div class="relative bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white">
+        <button type="button" id="btnTutupProfil" class="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full bg-white/20 text-xs font-bold text-white transition-all hover:bg-white/30" aria-label="Tutup">✕</button>
+        <div id="profilNama" class="pr-10 text-lg font-extrabold tracking-tight">-</div>
+        <div id="profilId" class="mt-0.5 font-mono text-xs text-indigo-100">-</div>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <span id="profilGenderBadge" class="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white">-</span>
+          <span id="profilKelompokBadge" class="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white">-</span>
         </div>
       </div>
-      <!-- Stats -->
-      <div class="p-5 space-y-4">
+      <div class="modal-body">
         <div class="grid grid-cols-2 gap-3">
-          <div class="bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-center">
+          <div class="surface-muted p-3 text-center">
             <div id="profilTotalHadir" class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">-</div>
-            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-0.5">Total Hadir</div>
+            <div class="stat-label mt-0.5">Total Hadir</div>
           </div>
-          <div class="bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-center">
+          <div class="surface-muted p-3 text-center">
             <div id="profilStatusHariIni" class="text-sm font-extrabold">-</div>
-            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-0.5">Status Hari Ini</div>
+            <div class="stat-label mt-1.5">Status Hari Ini</div>
           </div>
         </div>
-        <!-- Progress kehadiran vs target -->
         <div>
-          <div class="flex justify-between text-xs font-semibold mb-1.5">
-            <span class="text-slate-600 dark:text-slate-400">Capaian vs Target Bulan Ini</span>
+          <div class="mb-1.5 flex justify-between text-xs font-semibold">
+            <span class="text-slate-600 dark:text-slate-400">Capaian vs target bulan ini</span>
             <span id="profilPctLabel" class="text-slate-900 dark:text-white">0%</span>
           </div>
-          <div class="bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
-            <div id="profilProgressBar" class="bg-indigo-500 h-full rounded-full transition-all duration-500" style="width:0%"></div>
+          <div class="progress">
+            <div id="profilProgressBar" class="progress-bar bg-indigo-500" style="width:0%"></div>
           </div>
-          <div id="profilProgressLabel" class="text-[10px] text-slate-400 mt-1">0 / 0 hari</div>
+          <div id="profilProgressLabel" class="mt-1 text-[11px] text-slate-400">0 / 0 hari</div>
         </div>
-        <!-- Link ke dashboard user -->
-        <a id="profilLinkDashboard" href="#" target="_blank"
-          class="block w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl text-center transition-all shadow-sm">
-          Lihat Dashboard Lengkap
-        </a>
+        <a id="profilLinkDashboard" href="#" target="_blank" class="btn btn-primary btn-block">Lihat Dashboard Lengkap</a>
       </div>
     </div>
   </div>
 
-<script is:inline>
-  const htmlEl = document.documentElement;
-  const themeToggleBtn = document.getElementById('themeToggleBtn');
-  
-  if (themeToggleBtn) {
-    themeToggleBtn.innerText = htmlEl.classList.contains('dark') ? '🌙' : '☀️';
-    themeToggleBtn.addEventListener('click', () => {
-      const isDark = htmlEl.classList.toggle('dark');
-      localStorage.setItem('theme', isDark ? 'dark' : 'light');
-      themeToggleBtn.innerText = isDark ? '🌙' : '☀️';
-    });
-  }
 
+<script is:inline>
   window.addEventListener('DOMContentLoaded', () => {
     const dashboardEl = document.getElementById('adminDashboard');
     const API_URL = dashboardEl ? dashboardEl.getAttribute('data-api') : '';
@@ -531,7 +495,8 @@ try {
       });
 
       if (dataTerfilter.length === 0) {
-        if (tbodyDesktop) tbodyDesktop.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-xs text-slate-400">Tidak ada data jemaah yang cocok.</td></tr>`;
+        const adaFilter = currentGender !== 'Semua' || currentKelompok !== 'Semua';
+        if (tbodyDesktop) tbodyDesktop.innerHTML = `<tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-400">${adaFilter ? 'Tidak ada data yang cocok dengan filter.' : 'Belum ada yang hadir atau izin hari ini.'}</td></tr>`;
         return;
       }
 
@@ -540,22 +505,22 @@ try {
         tbodyDesktop.innerHTML = dataTerfilter.map(u => {
           const isIzin = u.Status === 'Izin';
           const statusBadge = isIzin 
-            ? `<span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-500/10 text-amber-500">Izin</span>`
-            : `<span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded-md bg-emerald-500/10 text-emerald-500">Hadir</span>`;
+            ? `<span class="badge badge-amber">Izin</span>`
+            : `<span class="badge badge-emerald">Hadir</span>`;
           
-          const cancelBtnClass = isIzin ? 'bg-amber-500/10 hover:bg-amber-500 hover:text-white text-amber-500' : 'bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-500';
-          const cancelBtnText = isIzin ? '❌ Batal Izin' : '❌ Batal Hadir';
+          const cancelBtnClass = isIzin ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300' : 'btn-danger-soft';
+          const cancelBtnText = isIzin ? 'Batal Izin' : 'Batal Hadir';
 
           return `
-          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors text-xs text-slate-700 dark:text-slate-300">
-            <td class="p-3.5 font-mono font-bold text-purple-600 dark:text-purple-400">${u.ID_User}</td>
-            <td class="p-3.5 font-semibold text-slate-900 dark:text-white">${u.Nama}</td>
-            <td class="p-3.5"><span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded-md ${u.Gender === 'Perempuan' ? 'bg-pink-500/10 text-pink-500' : 'bg-blue-500/10 text-blue-500'}">${u.Gender}</span></td>
-            <td class="p-3.5 text-indigo-600 dark:text-indigo-400 font-bold">${u.Kelompok}</td>
-            <td class="p-3.5">${statusBadge}</td>
-            <td class="p-4 font-medium">${u.Total_Hadir} Hari</td>
-            <td class="p-3.5 text-center">
-              <button data-id="${u.ID_User}" data-status="${u.Status}" class="btn-batal-absen px-2.5 py-1 ${cancelBtnClass} rounded-lg text-[11px] font-bold transition-all">${cancelBtnText}</button>
+          <tr class="text-sm text-slate-700 dark:text-slate-300">
+            <td data-label="ID Kartu" class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">${u.ID_User}</td>
+            <td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">${u.Nama}</td>
+            <td data-label="Gender"><span class="badge ${u.Gender === 'Perempuan' ? 'bg-pink-50 text-pink-700 dark:bg-pink-500/10 dark:text-pink-300' : 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'}">${u.Gender}</span></td>
+            <td data-label="Kelompok" class="font-semibold text-indigo-600 dark:text-indigo-400">${u.Kelompok}</td>
+            <td data-label="Status">${statusBadge}</td>
+            <td data-label="Total" class="whitespace-nowrap">${u.Total_Hadir} hari</td>
+            <td data-label="Aksi" class="text-center">
+              <button type="button" data-id="${u.ID_User}" data-status="${u.Status}" class="btn-batal-absen btn btn-sm ${cancelBtnClass}">${cancelBtnText}</button>
             </td>
           </tr>
         `}).join('');
@@ -658,16 +623,16 @@ try {
 
       if (filtered.length === 0) {
         resultsContainer.innerHTML = `
-          <div class="p-4 text-center">
-            <div class="text-2xl mb-1">🔍</div>
-            <div class="text-xs text-slate-400 font-semibold">Nama tidak ditemukan</div>
+          <div class="empty-state py-6">
+            <div class="text-2xl">🔍</div>
+            <div class="font-semibold">Nama tidak ditemukan</div>
           </div>`;
         resultsContainer.classList.remove('hidden');
         return;
       }
 
       // Info jumlah hasil
-      const countInfo = `<div class="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">Ditemukan ${filtered.length} orang</div>`;
+      const countInfo = `<div class="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Ditemukan ${filtered.length} orang</div>`;
 
       resultsContainer.innerHTML = countInfo + filtered.map(item => {
         const sudahHadir = item.status === 'Hadir';
@@ -676,11 +641,11 @@ try {
         // Badge status saat ini
         let statusBadge = '';
         if (sudahHadir) {
-          statusBadge = `<span class="inline-block px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">✓ Sudah Hadir</span>`;
+          statusBadge = `<span class="badge badge-emerald">✓ Sudah Hadir</span>`;
         } else if (sudahIzin) {
-          statusBadge = `<span class="inline-block px-1.5 py-0.5 text-[9px] font-bold rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 uppercase tracking-wider">📝 Sudah Izin</span>`;
+          statusBadge = `<span class="badge badge-amber">📝 Sudah Izin</span>`;
         } else {
-          statusBadge = `<span class="inline-block px-1.5 py-0.5 text-[9px] font-bold rounded bg-slate-500/15 text-slate-500 dark:text-slate-400 uppercase tracking-wider">Belum Absen</span>`;
+          statusBadge = `<span class="badge badge-slate">Belum Absen</span>`;
         }
 
         // Highlight nama yang di-search
@@ -688,28 +653,22 @@ try {
         const highlightedId = highlightText(item.id, keyword);
 
         return `
-          <div class="p-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors rounded-lg my-1">
-            <div class="flex items-start justify-between gap-2">
+          <div class="rounded-lg p-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60">
+            <div class="flex items-start justify-between gap-3">
               <div class="flex-1 min-w-0">
-                <div class="text-sm font-bold text-slate-900 dark:text-white leading-tight">${highlightedName}</div>
+                <div class="text-sm leading-tight font-bold text-slate-900 dark:text-white">${highlightedName}</div>
                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
-                  <span class="text-[10px] font-mono text-purple-500 dark:text-purple-400 font-semibold">${highlightedId}</span>
+                  <span class="font-mono text-[11px] font-semibold text-violet-600 dark:text-violet-400">${highlightedId}</span>
                   <span class="text-slate-300 dark:text-slate-600">•</span>
-                  <span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">${item.kelompok || '-'}</span>
+                  <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">${item.kelompok || '-'}</span>
                   <span class="text-slate-300 dark:text-slate-600">•</span>
                   ${statusBadge}
                 </div>
               </div>
-              <div class="flex flex-col gap-1 shrink-0">
-                <button type="button" data-id-absen="${item.id}" data-action="absen" class="btn-quick-absen text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all ${sudahHadir ? 'bg-emerald-500/10 text-emerald-500 cursor-not-allowed opacity-60' : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm hover:shadow'}" ${sudahHadir ? 'disabled' : ''}>
-                  ${sudahHadir ? '✓ Hadir' : '✓ Hadir'}
-                </button>
-                <button type="button" data-id-absen="${item.id}" data-action="izin" class="btn-quick-absen text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all ${sudahIzin ? 'bg-amber-500/10 text-amber-500 cursor-not-allowed opacity-60' : 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm hover:shadow'}" ${sudahIzin ? 'disabled' : ''}>
-                  ${sudahIzin ? '📝 Izin' : '📝 Izin'}
-                </button>
-                <button type="button" onclick="bukaProfilUser('${item.id}')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500 hover:text-white transition-all">
-                  Profil
-                </button>
+              <div class="flex shrink-0 flex-col gap-1">
+                <button type="button" data-id-absen="${item.id}" data-action="absen" class="btn-quick-absen btn btn-sm btn-success" ${sudahHadir ? 'disabled' : ''}>✓ Hadir</button>
+                <button type="button" data-id-absen="${item.id}" data-action="izin" class="btn-quick-absen btn btn-sm btn-warning" ${sudahIzin ? 'disabled' : ''}>📝 Izin</button>
+                <button type="button" onclick="bukaProfilUser('${item.id}')" class="btn btn-sm btn-secondary">Profil</button>
               </div>
             </div>
           </div>`;
@@ -827,5 +786,4 @@ try {
     window.bukaProfilUser = bukaProfilUser;
   });
 </script>
-</body>
-</html>
+</AppLayout>
