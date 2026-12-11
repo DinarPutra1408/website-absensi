@@ -68,100 +68,125 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
     </div>
   </div>
 
-  <!-- MODAL KARTU IDENTITAS -->
-  <div class="modal" id="cardModal" style="display: none;">
-    <div class="modal-panel sm:max-w-sm">
-      <div class="modal-body text-center">
-        <div>
-          <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-            <svg class="size-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7"></path></svg>
-          </span>
-          <h3 class="mt-3 text-lg font-bold text-slate-900 dark:text-white">Berhasil Masuk</h3>
-          <p class="text-sm text-slate-500 dark:text-slate-400">Kartu identitas kamu siap dipakai &amp; diunduh.</p>
-        </div>
+  <!-- Card Modal (hidden by default) — desain kartu sama persis dengan versi lama -->
+  <div class="modal-overlay" id="cardModal" style="display: none;">
+    <div class="modal-content">
+      <h3 style="color: var(--text-main); font-size: 1.15rem; font-weight: 700; margin-bottom: 2px;">Sukses Terverifikasi!</h3>
+      <p style="color: var(--text-muted); font-size: 0.8rem;">Kartu identitas resmi Anda siap didownload.</p>
 
-        <div class="id-card-wrapper">
-          <div class="id-card-print" id="idCardPayload">
-            <div class="card-header-portrait">
-              <span class="card-logo-portrait">🕌</span>
-              <span class="card-title-portrait">Muda Mudi Tandes Barat</span>
-            </div>
-
-            <div class="qr-holder-portrait" id="qrcodeTarget"></div>
-
-            <div class="info-holder-portrait">
-              <div class="info-label-portrait">Nama Pemilik</div>
-              <div class="info-val-nama-portrait" id="cardNama"></div>
-
-              <div class="info-label-portrait">Nomor Registrasi ID</div>
-              <div class="info-val-id-portrait" id="cardId"></div>
-
-              <span class="info-val-role-portrait" id="cardRole"></span>
-            </div>
-
-            <div class="card-footer-text-portrait">MM Tandes Barat</div>
+      <div class="id-card-wrapper">
+        <div class="id-card-print" id="idCardPayload">
+          <div class="card-header-portrait">
+            <span class="card-logo-portrait">🕌</span>
+            <span class="card-title-portrait">Muda Mudi Tandes Barat</span>
           </div>
-        </div>
 
-        <div class="grid gap-2">
-          <button type="button" class="btn btn-primary btn-lg btn-block" id="directToDashboardBtn">Masuk ke Dashboard</button>
-          <button type="button" class="btn btn-secondary btn-block" id="downloadPngBtn">
-            <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 10l5 5 5-5M12 15V3"></path></svg>
-            Download Kartu (PNG)
-          </button>
-          <button type="button" class="btn btn-ghost btn-block text-rose-600 dark:text-rose-400" id="logoutBtn">Ganti Akun / Logout</button>
+          <div class="qr-holder-portrait" id="qrcodeTarget"></div>
+
+          <div class="info-holder-portrait">
+            <div class="info-label-portrait">Nama Pemilik</div>
+            <div class="info-val-nama-portrait" id="cardNama"></div>
+
+            <div class="info-label-portrait">Nomor Registrasi ID</div>
+            <div class="info-val-id-portrait" id="cardId"></div>
+
+            <span class="info-val-role-portrait" id="cardRole"></span>
+          </div>
+
+          <div class="card-footer-text-portrait">MM Tandes Barat</div>
         </div>
+      </div>
+
+      <div class="action-group">
+        <button type="button" class="btn-download" id="downloadPngBtn">Download Gambar PNG</button>
+        <button type="button" class="btn-dashboard" id="directToDashboardBtn">Masuk ke Dashboard</button>
+        <button type="button" class="btn-logout" id="logoutBtn">Ganti Akun / Logout</button>
       </div>
     </div>
   </div>
 
   <style is:global>
-    /* Kartu identitas (ikut diunduh sebagai PNG, jadi pakai CSS tetap) */
-    .id-card-print {
-      --card-bg: linear-gradient(165deg, #1e1b4b 0%, #0f172a 60%, #020617 100%);
-      --card-line: rgba(255, 255, 255, 0.12);
-      --card-title: #e2e8f0;
-      --card-name: #ffffff;
-      --card-id: #818cf8;
-      --card-muted: #94a3b8;
+    /* ===== Popup kartu identitas: SAMA PERSIS dengan desain lama =====
+       Variabel & font dikunci di #cardModal supaya tidak ikut design system baru. */
+    #cardModal {
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --container-border: rgba(255, 255, 255, 0.1);
+      --modal-bg: #1e293b;
+      --card-bg-gradient: linear-gradient(180deg, #1e1b4b, #090d16);
+      --card-text-title: #f1f5f9;
+      --card-text-name: #ffffff;
+      --card-text-id: #38bdf8;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      line-height: normal;
+      color-scheme: dark;
     }
-    html:not(.dark) .id-card-print {
-      --card-bg: linear-gradient(165deg, #eef2ff 0%, #e2e8f0 60%, #cbd5e1 100%);
-      --card-line: rgba(15, 23, 42, 0.12);
-      --card-title: #1e293b;
-      --card-name: #0f172a;
-      --card-id: #4f46e5;
-      --card-muted: #64748b;
+    html:not(.dark) #cardModal {
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --container-border: rgba(15, 23, 42, 0.1);
+      --modal-bg: #ffffff;
+      --card-bg-gradient: linear-gradient(180deg, #e2e8f0, #cbd5e1);
+      --card-text-title: #1e293b;
+      --card-text-name: #0f172a;
+      --card-text-id: #2563eb;
+      color-scheme: light;
     }
-    .id-card-wrapper { margin: 4px auto; width: fit-content; padding: 4px; }
+
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px);
+      display: flex; justify-content: center; align-items: center; z-index: 9999; padding: 16px;
+      /* Rapi di layar pendek: yang di-scroll latarnya, bukan panelnya (tanpa scrollbar di dalam kotak) */
+      overflow-y: auto;
+    }
+    .modal-content {
+      background: var(--modal-bg);
+      border: 1px solid var(--container-border);
+      padding: 24px; border-radius: 24px; max-width: 380px; width: 100%; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+      /* tetap di tengah; kalau layar terlalu pendek, mulai dari atas tanpa terpotong */
+      margin: auto;
+    }
+
+    .id-card-wrapper {
+      padding: 4px; background: transparent; margin: 15px auto; width: fit-content;
+    }
+
     .id-card-print {
-      position: relative; overflow: hidden;
-      width: 240px; height: 380px; padding: 18px 14px;
-      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      text-align: center; border-radius: 18px;
-      background: var(--card-bg);
-      box-shadow: 0 18px 40px rgba(2, 6, 23, 0.35);
+      width: 240px; height: 380px;
+      background: var(--card-bg-gradient);
+      border-radius: 16px; position: relative; overflow: hidden; padding: 18px 14px; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; box-shadow: 0 15px 35px rgba(0,0,0,0.3);
     }
     .id-card-print::after {
-      content: ''; position: absolute; bottom: -60px; left: -60px; width: 180px; height: 180px;
-      background: rgba(99, 102, 241, 0.18); border-radius: 50%; filter: blur(28px);
+      content: ''; position: absolute; bottom: -50px; left: -50px; width: 160px; height: 160px;
+      background: rgba(99, 102, 241, 0.12); border-radius: 50%; filter: blur(25px);
     }
-    .card-header-portrait { width: 100%; padding-bottom: 10px; border-bottom: 2px solid var(--card-line); }
-    .card-logo-portrait { display: block; margin-bottom: 4px; font-size: 1.6rem; }
-    .card-title-portrait { display: block; padding: 0 4px; font-size: 0.78rem; font-weight: 700; line-height: 1.3; letter-spacing: 0.8px; text-transform: uppercase; color: var(--card-title); }
-    .qr-holder-portrait { z-index: 10; display: flex; align-items: center; justify-content: center; width: 115px; height: 115px; margin: 8px 0; padding: 6px; border-radius: 12px; background: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); }
+
+    .card-header-portrait { width: 100%; border-bottom: 2px solid var(--container-border); padding-bottom: 10px; margin-bottom: 2px; }
+    .card-logo-portrait { font-size: 1.6rem; margin-bottom: 4px; display: block; }
+    .card-title-portrait { font-size: 0.82rem; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--card-text-title); display: block; line-height: 1.3; padding: 0 4px; }
+    .qr-holder-portrait { width: 115px; height: 115px; background: white; padding: 6px; border-radius: 10px; display: flex; justify-content: center; align-items: center; margin: 8px 0; box-shadow: 0 8px 20px rgba(0,0,0,0.2); z-index: 10; }
     .qr-holder-portrait img { width: 100% !important; height: 100% !important; }
-    .info-holder-portrait { z-index: 10; display: flex; flex-grow: 1; flex-direction: column; justify-content: center; width: 100%; margin-bottom: 4px; }
-    .info-label-portrait { margin-top: 4px; font-size: 0.56rem; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--card-muted); }
-    .info-val-nama-portrait { display: -webkit-box; max-height: 2.5em; margin-top: 2px; padding: 0 4px; overflow: hidden; font-size: 0.92rem; font-weight: 800; line-height: 1.25; color: var(--card-name); overflow-wrap: break-word; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-    .info-val-id-portrait { margin-top: 2px; font-family: ui-monospace, 'Courier New', monospace; font-size: 0.9rem; font-weight: 700; letter-spacing: 0.5px; color: var(--card-id); }
-    .info-val-role-portrait { display: inline-block; align-self: center; margin-top: 8px; padding: 3px 12px; border-radius: 999px; font-size: 0.62rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #fff; background: linear-gradient(90deg, #6366f1, #8b5cf6); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); }
-    .info-val-role-portrait.role-admin { background: linear-gradient(90deg, #f43f5e, #f97316); box-shadow: 0 4px 12px rgba(244, 63, 94, 0.4); }
-    .info-val-role-portrait.role-bendahara { background: linear-gradient(90deg, #10b981, #14b8a6); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4); }
-    .info-val-role-portrait.role-ketua { background: linear-gradient(90deg, #f59e0b, #f97316); box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4); }
+    .info-holder-portrait { width: 100%; margin-bottom: 4px; text-align: center; z-index: 10; display: flex; flex-direction: column; justify-content: center; flex-grow: 1; }
+    .info-label-portrait { font-size: 0.58rem; color: var(--text-muted); text-transform: uppercase; font-weight: 800; letter-spacing: 0.8px; margin-top: 4px; }
+    .info-val-nama-portrait { font-size: 0.92rem; font-weight: 700; color: var(--card-text-name); word-break: break-word; overflow-wrap: break-word; line-height: 1.25; max-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; padding: 0 4px; }
+    .info-val-id-portrait { font-size: 0.9rem; font-weight: 700; color: var(--card-text-id); font-family: 'Courier New', Courier, monospace; letter-spacing: 0.5px; margin-top: 2px; }
+    .info-val-role-portrait { display: inline-block; margin-top: 6px; padding: 3px 10px; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; border-radius: 20px; background: linear-gradient(90deg, #6366f1, #a855f7); color: white; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); }
+    .info-val-role-portrait.role-admin { background: linear-gradient(90deg, #ef4444, #f97316); box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4); }
+    .info-val-role-portrait.role-bendahara { background: linear-gradient(90deg, #10b981, #059669); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4); }
+    .info-val-role-portrait.role-ketua { background: linear-gradient(90deg, #f59e0b, #d97706); box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4); }
     .info-val-role-portrait.role-sekretaris { background: linear-gradient(90deg, #8b5cf6, #6366f1); box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4); }
-    .info-val-role-portrait.role-user { background: linear-gradient(90deg, #6366f1, #8b5cf6); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); }
-    .card-footer-text-portrait { width: 100%; padding-top: 8px; border-top: 1px solid var(--card-line); font-size: 0.55rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--card-muted); }
+    .info-val-role-portrait.role-user { background: linear-gradient(90deg, #6366f1, #a855f7); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); }
+    .card-footer-text-portrait { font-size: 0.55rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; border-top: 1px solid var(--container-border); width: 100%; padding-top: 8px; }
+
+    .action-group { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
+    .btn-download { padding: 12px; background: linear-gradient(90deg, #6366f1, #a855f7); color: white; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 0.95rem; transition: opacity 0.2s; }
+    .btn-download:hover { opacity: 0.9; }
+    .btn-dashboard { padding: 12px; background: linear-gradient(90deg, #10b981, #059669); color: white; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 0.95rem; transition: opacity 0.2s; }
+    .btn-dashboard:hover { opacity: 0.9; }
+    .btn-logout { padding: 12px; background: transparent; color: var(--text-muted); border: 1px solid var(--container-border); border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 0.95rem; transition: all 0.2s; }
+    .btn-logout:hover { background: rgba(239, 68, 68, 0.1); color: #ef4444; border-color: #ef4444; }
   </style>
 
   <!-- 🔥 PENTING: Gunakan define:vars untuk passing variabel dari Astro -->
