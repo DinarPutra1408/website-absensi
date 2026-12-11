@@ -309,18 +309,22 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         const nama = member.Nama || member.nama || '';
         const gender = member.Gender || member.gender || 'Laki-laki';
         const kelompok = member.Kelompok || member.NamaKelompok || member.Nama_Kelompok || member.kelompok || '';
+        // Pengurus (Ketua/Sekretaris/Bendahara) memakai akun anggota yang sama: tandai & jangan bisa dihapus dari sini
+        const jabatan = String(member.Role || 'User').trim();
+        const isPengurus = jabatan !== '' && jabatan !== 'User';
+        const jabatanBadge = isPengurus ? ' <span class="badge badge-violet ml-1 align-middle text-[10px]">' + escapeHtml(jabatan) + '</span>' : '';
 
         return '<tr class="text-sm text-slate-700 dark:text-slate-300">' +
           '<td data-label="No" data-stack="hide" class="text-slate-400">' + (index + 1) + '</td>' +
           '<td data-label="ID" class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">' + escapeHtml(userId) + '</td>' +
-          '<td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(nama) + '</td>' +
+          '<td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(nama) + jabatanBadge + '</td>' +
           '<td data-label="Gender"><span class="badge ' + genderClass + '">' + escapeHtml(gender) + '</span></td>' +
           '<td data-label="Status" class="sm:text-center"><span class="badge ' + statusClass + '">' + statusBadge + '</span></td>' +
           '<td data-label="Total Hadir" class="font-semibold whitespace-nowrap sm:text-right">' + (member.Total_Hadir || 0) + ' hari</td>' +
           '<td data-label="Aksi">' +
             '<div class="flex justify-end gap-1.5 sm:justify-center">' +
               '<button type="button" onclick="openEditUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\',\'' + gender + '\',\'' + escapeHtml(kelompok).replace(/'/g, "\\'") + '\')" class="btn btn-sm btn-secondary">Edit</button>' +
-              '<button type="button" onclick="openHapusUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\')" class="btn btn-sm btn-danger-soft">Hapus</button>' +
+              (isPengurus ? '' : '<button type="button" onclick="openHapusUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\')" class="btn btn-sm btn-danger-soft">Hapus</button>') +
             '</div>' +
           '</td>' +
         '</tr>';

@@ -86,6 +86,11 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         </div>
 
         <div class="ml-auto flex items-center gap-2">
+          <!-- Pindah panel pengurus <-> absensi pribadi (diisi script, hanya untuk pengurus) -->
+          <a id="appRoleSwitch" href="#" data-page-role={role ?? ''} class="btn btn-secondary hidden h-10 px-3 text-xs sm:text-sm">
+            <svg class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"></path></svg>
+            <span id="appRoleSwitchText"></span>
+          </a>
           <slot name="header-actions" />
 
           {roleCfg && nama && (
@@ -172,10 +177,48 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         });
       });
 
+      // Pengurus (Ketua/Sekretaris/Bendahara) memakai 1 akun yang sama dengan akun anggotanya:
+      // tampilkan tombol pindah antara panel pengurus dan halaman absensi pribadi.
+      (function () {
+        var link = document.getElementById('appRoleSwitch');
+        var label = document.getElementById('appRoleSwitchText');
+        if (!link || !label) return;
+        var akun = null;
+        try {
+          akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
+        } catch (e) { akun = null; }
+        if (!akun || !akun.id) return;
+
+        var PANEL = {
+          Ketua: { url: '/ketua/dashboard', label: 'Panel Ketua', page: 'ketua' },
+          Sekretaris: { url: '/sekretaris/dashboard', label: 'Panel Sekretaris', page: 'sekretaris' },
+          Bendahara: { url: '/bendahara/dashboard', label: 'Panel Bendahara', page: 'bendahara' }
+        };
+        var panel = PANEL[String(akun.role || '').trim()];
+        if (!panel) return;
+
+        var nama = encodeURIComponent(akun.nama || '');
+        var pageRole = link.getAttribute('data-page-role');
+        var bodyId = document.body.getAttribute('data-user-id');
+
+        if (pageRole === 'user' && bodyId === String(akun.id)) {
+          link.href = panel.url + '?nama=' + nama + (panel.page === 'ketua' ? '&kelompok=' + encodeURIComponent(akun.kelompok || '') : '');
+          label.textContent = panel.label;
+        } else if (pageRole === panel.page) {
+          link.href = '/user/dashboard?id=' + encodeURIComponent(akun.id) + '&nama=' + nama;
+          label.textContent = 'Absensi Saya';
+        } else {
+          return;
+        }
+        link.classList.remove('hidden');
+        link.classList.add('inline-flex');
+      })();
+
       document.querySelectorAll('[data-logout]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           if (!confirm('Keluar dari akun ini? Kamu perlu login lagi untuk masuk.')) return;
           localStorage.removeItem('mm_login_data');
+          sessionStorage.removeItem('mm_login_data');
           window.location.href = '/';
         });
       });

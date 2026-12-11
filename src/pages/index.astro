@@ -351,14 +351,16 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 
       // 🔥 DASHBOARD BUTTON
       document.getElementById('directToDashboardBtn').onclick = () => {
+        const loginData = {
+          id: cardData.id,
+          nama: cardData.nama,
+          role: cardData.role,
+          kelompok: cardData.kelompok,
+          timestamp: Date.now()
+        };
+        // Sesi tab ini (dipakai tombol pindah Panel Pengurus <-> Absensi Saya)
+        sessionStorage.setItem('mm_login_data', JSON.stringify(loginData));
         if (rememberMe) {
-          const loginData = {
-            id: cardData.id,
-            nama: cardData.nama,
-            role: cardData.role,
-            kelompok: cardData.kelompok,
-            timestamp: Date.now()
-          };
           localStorage.setItem('mm_login_data', JSON.stringify(loginData));
         }
 
@@ -369,6 +371,7 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
       document.getElementById('logoutBtn').onclick = () => {
         if (confirm('Yakin ingin logout? Anda akan kembali ke halaman login.')) {
           localStorage.removeItem('mm_login_data');
+          sessionStorage.removeItem('mm_login_data');
           window.location.reload();
         }
       };

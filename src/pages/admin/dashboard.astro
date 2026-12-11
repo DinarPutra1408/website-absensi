@@ -23,7 +23,11 @@ try {
   const data = await response.json();
   
   if (data.users) {
-    const allUsers = data.users.filter((u: Record<string, any>) => u.Role === 'User');
+    // Anggota = semua orang (User + pengurus: Ketua/Sekretaris/Bendahara), kecuali akun Admin absensi.
+    // 1 orang cukup 1 baris; jabatan pengurus ditandai lewat kolom Role.
+    const allUsers = data.users.filter((u: Record<string, any>) =>
+      u.ID_User && String(u.Role || 'User').trim() !== 'Admin'
+    );
     totalMudaMudiAktif = allUsers.length;
     
     // Hitung total hadir dan izin

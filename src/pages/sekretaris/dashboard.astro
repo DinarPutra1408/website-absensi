@@ -449,6 +449,8 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       }
 
       const filtered = allUsers.filter(u => {
+        // Akun Admin absensi bukan anggota, jangan ikut dipilih
+        if (String(u.Role || '').trim() === 'Admin' || !u.ID_User) return false;
         const nama = (u.Nama || u.nama || '').toLowerCase();
         const id = (u.ID_User || u.id_user || u.ID || '').toLowerCase();
         return nama.includes(query.toLowerCase()) || id.includes(query.toLowerCase());
