@@ -1,0 +1,160 @@
+---
+// Ajakan "Aktifkan pengingat kegiatan" + pendaftaran HP ke Firebase Cloud Messaging.
+// Dipasang di AppLayout untuk semua halaman yang sudah login (kecuali akun Admin bersama).
+---
+
+<div id="notifAjak" class="fixed inset-x-0 bottom-0 z-50 hidden px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-4" role="dialog" aria-labelledby="notifAjakJudul" aria-live="polite">
+  <div class="mx-auto flex max-w-md items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-900/15 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/50">
+    <span id="notifAjakIkon" class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-xl" aria-hidden="true">🔔</span>
+    <div class="min-w-0 flex-1">
+      <div id="notifAjakJudul" class="text-sm font-bold text-slate-900 dark:text-white">Aktifkan pengingat kegiatan</div>
+      <p id="notifAjakIsi" class="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        Dapat notifikasi agenda baru, H-1 hari, 3 jam, dan 30 menit sebelum kegiatan, walau aplikasi ditutup.
+      </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" id="notifAjakYa" class="btn btn-primary btn-sm">Aktifkan</button>
+        <button type="button" id="notifAjakNanti" class="btn btn-ghost btn-sm">Nanti</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script is:inline type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js';
+  import { getMessaging, getToken, onMessage, isSupported } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-messaging.js';
+
+  const CONFIG = {
+    apiKey: 'AIzaSyDTo3YBgEJ92PHn4cfEdAbGMi63P2LxUZk',
+    authDomain: 'mm-tandes-notif-2afcd.firebaseapp.com',
+    projectId: 'mm-tandes-notif-2afcd',
+    storageBucket: 'mm-tandes-notif-2afcd.firebasestorage.app',
+    messagingSenderId: '1020142878181',
+    appId: '1:1020142878181:web:6f4855cd5b7090ed6a830c'
+  };
+  const SW_URL = '/firebase-messaging-sw.js';
+  const SW_SCOPE = '/firebase-cloud-messaging-push-scope';
+  const HARI = 24 * 60 * 60 * 1000;
+
+  const el = {
+    kotak: document.getElementById('notifAjak'),
+    ikon: document.getElementById('notifAjakIkon'),
+    judul: document.getElementById('notifAjakJudul'),
+    isi: document.getElementById('notifAjakIsi'),
+    ya: document.getElementById('notifAjakYa'),
+    nanti: document.getElementById('notifAjakNanti')
+  };
+
+  function akunLogin() {
+    try {
+      return JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function tampil(ikon, judul, isi, tombolYa, tombolNanti) {
+    el.ikon.textContent = ikon;
+    el.judul.textContent = judul;
+    el.isi.textContent = isi;
+    el.ya.textContent = tombolYa || '';
+    el.ya.classList.toggle('hidden', !tombolYa);
+    el.nanti.textContent = tombolNanti || 'Tutup';
+    el.kotak.classList.remove('hidden');
+  }
+  function sembunyi() {
+    el.kotak.classList.add('hidden');
+  }
+  function tunda() {
+    localStorage.setItem('notifNanti', String(Date.now()));
+    sembunyi();
+  }
+
+  async function mulai() {
+    const akun = akunLogin();
+    if (!akun || !akun.id) return;
+    const peran = String(akun.role || '').split(',').map((r) => r.trim());
+    // Akun Admin dipakai bersama di HP scanner: tidak perlu pengingat
+    if (peran.length === 1 && peran[0] === 'Admin') return;
+
+    const ditunda = Date.now() - Number(localStorage.getItem('notifNanti') || 0) < 3 * HARI;
+    el.nanti.addEventListener('click', tunda);
+
+    const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const terpasang = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const didukung = 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window && (await isSupported().catch(() => false));
+
+    if (!didukung) {
+      if (iOS && !terpasang && !ditunda) {
+        tampil('📲', 'Pasang aplikasi dulu untuk pengingat', 'Di iPhone: ketuk tombol Bagikan di Safari → "Tambah ke Layar Utama", lalu buka MM Tandes dari layar utama dan aktifkan pengingat.', '', 'Mengerti');
+      }
+      return;
+    }
+
+    const messaging = getMessaging(initializeApp(CONFIG));
+    const reg = await navigator.serviceWorker.register(SW_URL, { scope: SW_SCOPE });
+
+    async function daftarHp() {
+      // HP yang pernah terdaftar di project Firebase lama: lepas dulu langganannya, kalau tidak notif baru ditolak
+      if (localStorage.getItem('fcmProject') !== CONFIG.projectId) {
+        const lama = await reg.pushManager.getSubscription();
+        if (lama) await lama.unsubscribe().catch(() => {});
+        localStorage.removeItem('fcmDaftar');
+      }
+      const token = await getToken(messaging, { serviceWorkerRegistration: reg });
+      if (!token) throw new Error('Token notifikasi kosong');
+
+      let simpan = {};
+      try { simpan = JSON.parse(localStorage.getItem('fcmDaftar') || '{}') || {}; } catch (e) { simpan = {}; }
+      const perlu = simpan.token !== token || simpan.userId !== akun.id || Date.now() - (simpan.waktu || 0) > 7 * HARI;
+      if (perlu) {
+        const res = await fetch('/api/notif/daftar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, userId: akun.id, userIdLama: simpan.userId && simpan.userId !== akun.id ? simpan.userId : '' })
+        });
+        if (!res.ok) throw new Error('Pendaftaran notifikasi gagal (' + res.status + ')');
+        localStorage.setItem('fcmDaftar', JSON.stringify({ token, userId: akun.id, waktu: Date.now() }));
+      }
+      localStorage.setItem('fcmProject', CONFIG.projectId);
+      return token;
+    }
+
+    // Saat aplikasi sedang dibuka, pesan masuk ke sini (bukan ke service worker)
+    onMessage(messaging, (payload) => {
+      const d = payload.data || {};
+      const opsi = { body: d.isi || '', icon: '/pwa-192x192.png', badge: '/pwa-192x192.png', vibrate: [200, 100, 200], data: { url: d.url || '/' } };
+      if (d.tag) { opsi.tag = d.tag; opsi.renotify = true; }
+      reg.showNotification(d.judul || '🔔 Pengingat Kegiatan', opsi).catch(() => {});
+    });
+
+    if (Notification.permission === 'granted') {
+      daftarHp().catch((e) => console.warn('[notif]', e.message));
+      return;
+    }
+    if (Notification.permission === 'denied' || ditunda) return;
+
+    tampil('🔔', 'Aktifkan pengingat kegiatan', 'Dapat notifikasi agenda baru, H-1 hari, 3 jam, dan 30 menit sebelum kegiatan, walau aplikasi ditutup.', 'Aktifkan', 'Nanti');
+    el.ya.addEventListener('click', async () => {
+      el.ya.disabled = true;
+      el.ya.textContent = 'Memproses…';
+      try {
+        const izin = await Notification.requestPermission();
+        if (izin !== 'granted') {
+          tampil('🔕', 'Notifikasi tidak diizinkan', 'Kalau berubah pikiran: buka pengaturan browser → Izin situs → Notifikasi → Izinkan untuk situs ini.', '', 'Tutup');
+          return;
+        }
+        await daftarHp();
+        tampil('✅', 'Pengingat aktif', 'HP ini akan menerima pengingat kegiatan walau aplikasi ditutup.', '', 'Tutup');
+        reg.showNotification('✅ Pengingat kegiatan aktif', { body: 'Kamu akan diingatkan H-1 hari, 3 jam, dan 30 menit sebelum kegiatan.', icon: '/pwa-192x192.png', badge: '/pwa-192x192.png', tag: 'notif-aktif' }).catch(() => {});
+        setTimeout(sembunyi, 4000);
+      } catch (e) {
+        console.warn('[notif]', e.message);
+        tampil('⚠️', 'Gagal mengaktifkan pengingat', 'Periksa koneksi internet lalu coba lagi.', 'Coba lagi', 'Nanti');
+      } finally {
+        el.ya.disabled = false;
+      }
+    });
+  }
+
+  mulai().catch((e) => console.warn('[notif]', e.message));
+</script>

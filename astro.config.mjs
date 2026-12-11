@@ -6,7 +6,8 @@ import AstroPWA from '@vite-pwa/astro'; // Impor fitur PWA
 
 export default defineConfig({
   output: 'server',
-  adapter: vercel(),
+  // maxDuration: API pengingat menunggu Google Sheets + Firebase, butuh lebih dari 10 detik default
+  adapter: vercel({ maxDuration: 60 }),
 
   server: {
     headers: {

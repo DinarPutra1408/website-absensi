@@ -1,0 +1,36 @@
+# Penjadwal pengingat kegiatan (agenda baru, H-1 hari, H-3 jam, H-30 menit).
+# Tiap putaran memanggil API website dengan jendela waktu = sejak putaran sukses terakhir s/d putaran ini,
+# jadi pengingat tidak dobel dan tidak terlewat walau jadwal GitHub kadang telat.
+# Butuh secret repo CRON_SECRET (sama dengan env CRON_SECRET di Vercel).
+name: Pengingat Kegiatan
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+concurrency:
+  group: pengingat-kegiatan
+  cancel-in-progress: false
+
+jobs:
+  kirim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Kirim pengingat yang jatuh tempo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITUS: https://website-absensi-brown.vercel.app
+        run: |
+          sampai=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.run_started_at')
+          dari=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pengingat.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].run_started_at // ""')
+          echo "Jendela: ${dari:-(10 menit terakhir)} -> $sampai"
+          curl -fsS --retry 2 --retry-delay 10 --max-time 120 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITUS/api/notif/pengingat?dari=$dari&sampai=$sampai"
+          echo

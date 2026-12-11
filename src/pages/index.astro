@@ -381,6 +381,7 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
       // 🔥 LOGOUT / GANTI AKUN BUTTON
       document.getElementById('logoutBtn').onclick = () => {
         if (confirm('Yakin ingin logout? Anda akan kembali ke halaman login.')) {
+          if (window.mmLepasNotif) window.mmLepasNotif();
           localStorage.removeItem('mm_login_data');
           sessionStorage.removeItem('mm_login_data');
           window.location.reload();

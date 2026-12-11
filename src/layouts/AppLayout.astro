@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import NotifPengingat from '../components/NotifPengingat.astro';
 
 export type Role = 'admin' | 'ketua' | 'sekretaris' | 'bendahara' | 'user' | 'pengurus';
 
@@ -151,6 +152,8 @@ const hasHeroActions = Astro.slots.has('hero-actions');
     <slot />
   </main>
 
+  {showHeader && <NotifPengingat />}
+
   <script is:inline>
     (function () {
       var root = document.documentElement;
@@ -291,9 +294,21 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         menu.classList.remove('hidden');
       })();
 
+      // Lepas HP dari pengingat akun ini saat keluar (mis. HP dipinjam orang lain)
+      window.mmLepasNotif = function () {
+        try {
+          var d = JSON.parse(localStorage.getItem('fcmDaftar') || 'null');
+          if (d && d.token && d.userId && navigator.sendBeacon) {
+            navigator.sendBeacon('/api/notif/daftar', JSON.stringify({ aksi: 'keluar', token: d.token, userId: d.userId }));
+          }
+        } catch (e) {}
+        localStorage.removeItem('fcmDaftar');
+      };
+
       document.querySelectorAll('[data-logout]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           if (!confirm('Keluar dari akun ini? Kamu perlu login lagi untuk masuk.')) return;
+          window.mmLepasNotif();
           localStorage.removeItem('mm_login_data');
           sessionStorage.removeItem('mm_login_data');
           window.location.href = '/';
