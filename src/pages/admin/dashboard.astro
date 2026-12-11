@@ -12,6 +12,7 @@ let targetNgajiPusat = 2;
 let globalHadirPct = 0;
 let totalHadirHariIni = 0;
 let totalIzinHariIni = 0;
+let hadirAktifHariIni = 0;
 let awalHadirHariIni = []; 
 
 try {
@@ -28,18 +29,25 @@ try {
     const allUsers = data.users.filter((u: Record<string, any>) =>
       u.ID_User && String(u.Role || 'User').trim() !== 'Admin'
     );
-    totalMudaMudiAktif = allUsers.length;
+    // Status_Anggota (kolom DataUser): Aktif / Berhenti / Pindah / Mondok. Kosong = Aktif.
+    // Persentase kehadiran hanya menghitung anggota Aktif.
+    const isAktif = (u: Record<string, any>) => (String(u.Status_Anggota ?? '').trim() || 'Aktif').toLowerCase() === 'aktif';
+    const aktifUsers = allUsers.filter(isAktif);
+    totalMudaMudiAktif = aktifUsers.length;
     
-    // Hitung total hadir dan izin
+    // Hitung total hadir dan izin (semua yang datang, termasuk yang non-aktif)
     totalHadirHariIni = allUsers.filter((u: Record<string, any>) => u.Status_Hari_Ini === 'Hadir').length;
     totalIzinHariIni = allUsers.filter((u: Record<string, any>) => u.Status_Hari_Ini === 'Izin').length;
+    hadirAktifHariIni = aktifUsers.filter((u: Record<string, any>) => u.Status_Hari_Ini === 'Hadir').length;
 
     databaseSemuaUser = allUsers.map((u: Record<string, any>) => ({
       id: u.ID_User,
       nama: u.Nama,
       status: u.Status_Hari_Ini,
       kelompok: u.Kelompok || u.NamaKelompok || u.Nama_Kelompok || u.kelompok || '-',
-      gender: u.Gender || u.gender || 'Laki-laki'
+      gender: u.Gender || u.gender || 'Laki-laki',
+      statusAnggota: String(u.Status_Anggota ?? '').trim() || 'Aktif',
+      aktif: isAktif(u)
     }));
 
     // Ambil data yang Hadir ATAU Izin untuk ditampilkan di tabel
@@ -62,7 +70,7 @@ try {
   }
 
   if (totalMudaMudiAktif > 0) {
-    globalHadirPct = Math.round((totalHadirHariIni / totalMudaMudiAktif) * 100);
+    globalHadirPct = Math.round((hadirAktifHariIni / totalMudaMudiAktif) * 100);
   }
 } catch (error) {
   console.error("LOG - Gagal memuat data awal:", error);
@@ -109,6 +117,7 @@ try {
         <span class="stat-accent bg-indigo-500"></span>
         <div class="stat-label">Rerata Hadir</div>
         <div class="stat-value">{globalHadirPct}%</div>
+        <div class="mt-0.5 text-[11px] text-slate-400">dari {totalMudaMudiAktif} anggota aktif</div>
       </div>
       <div class="stat-card">
         <span class="stat-accent bg-emerald-500"></span>
@@ -388,10 +397,14 @@ try {
     function generateWASummary() {
       const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
       
-      const totalMudaMudi = databaseMudaMudi.length;
-      const totalHadir = masterListHadir.filter(u => u.Status === 'Hadir').length;
-      const totalIzin = masterListHadir.filter(u => u.Status === 'Izin').length;
-      const totalTidakHadir = totalMudaMudi - totalHadir - totalIzin;
+      // Persentase hanya menghitung anggota Aktif (Status_Anggota kosong = Aktif)
+      const aktifById = new Map(databaseMudaMudi.map(u => [u.id, u.aktif !== false]));
+      const isAktifId = (id) => aktifById.get(id) !== false;
+      const totalMudaMudi = databaseMudaMudi.filter(u => u.aktif !== false).length;
+      const totalHadirFisik = masterListHadir.filter(u => u.Status === 'Hadir').length;
+      const totalHadir = masterListHadir.filter(u => u.Status === 'Hadir' && isAktifId(u.ID_User)).length;
+      const totalIzin = masterListHadir.filter(u => u.Status === 'Izin' && isAktifId(u.ID_User)).length;
+      const totalTidakHadir = Math.max(0, totalMudaMudi - totalHadir - totalIzin);
       
       const pctHadir = totalMudaMudi > 0 ? Math.round((totalHadir / totalMudaMudi) * 100) : 0;
       const pctIzin = totalMudaMudi > 0 ? Math.round((totalIzin / totalMudaMudi) * 100) : 0;
@@ -399,12 +412,14 @@ try {
 
       const kelompokStats = {};
       databaseMudaMudi.forEach(u => {
+        if (u.aktif === false) return;
         const k = u.kelompok || 'Lainnya';
         if (!kelompokStats[k]) kelompokStats[k] = { total: 0, hadir: 0, izin: 0 };
         kelompokStats[k].total++;
       });
 
       masterListHadir.forEach(u => {
+        if (!isAktifId(u.ID_User)) return;
         const k = u.Kelompok || 'Lainnya';
         if (!kelompokStats[k]) kelompokStats[k] = { total: 0, hadir: 0, izin: 0 };
         if (u.Status === 'Hadir') kelompokStats[k].hadir++;
@@ -429,7 +444,7 @@ try {
       text += `🗓️ Hari/Tanggal: ${today}\n\n`;
 
       text += `📊 *RINGKASAN KESELURUHAN:*\n`;
-      text += `Total Muda Mudi: ${totalMudaMudi} orang\n`;
+      text += `Total Muda Mudi Aktif: ${totalMudaMudi} orang\n`;
       text += `✅ Hadir: ${totalHadir} orang (${pctHadir}%)\n`;
       text += `📝 Izin: ${totalIzin} orang (${pctIzin}%)\n`;
       text += `❌ Tidak Hadir: ${totalTidakHadir} orang (${pctTidakHadir}%)\n\n`;
@@ -467,7 +482,7 @@ try {
       }
 
       text += `─────────────────\n`;
-      text += `Total Hadir Fisik: ${totalHadir} Orang.`;
+      text += `Total Hadir Fisik: ${totalHadirFisik} Orang.`;
 
       return encodeURIComponent(text);
     }

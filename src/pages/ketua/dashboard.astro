@@ -34,6 +34,7 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         <span class="stat-accent bg-slate-400"></span>
         <div class="stat-label">Total Anggota</div>
         <div id="statTotalAnggota" class="stat-value">-</div>
+        <div id="statNonaktif" class="mt-0.5 hidden text-[11px] text-slate-400"></div>
       </div>
       <div class="stat-card">
         <span class="stat-accent bg-emerald-500"></span>
@@ -49,6 +50,7 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         <span class="stat-accent bg-indigo-500"></span>
         <div class="stat-label">Kehadiran</div>
         <div id="statPersen" class="stat-value text-indigo-600 dark:text-indigo-400">-</div>
+        <div class="mt-0.5 text-[11px] text-slate-400">anggota aktif saja</div>
       </div>
     </div>
 
@@ -194,6 +196,8 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
 
 
   <script is:inline>
+    function statusAnggota(u) { return String((u && u.Status_Anggota) ?? '').trim() || 'Aktif'; }
+    function isAktif(u) { return statusAnggota(u).toLowerCase() === 'aktif'; }
     const API_URL = document.getElementById('ketuaDashboard')?.getAttribute('data-api') || '';
     const NAMA_KETUA = document.getElementById('ketuaDashboard')?.getAttribute('data-nama') || '';
     const KELOMPOK_KETUA = document.getElementById('ketuaDashboard')?.getAttribute('data-kelompok') || '';
@@ -256,16 +260,22 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
 
         filteredMembers = [...allMembers];
 
-        let totalHadir = 0, totalIzin = 0;
+        // Status_Anggota: Aktif / Berhenti / Pindah / Mondok (kosong = Aktif). Persentase hanya anggota Aktif.
+        let totalHadir = 0, totalIzin = 0, hadirAktif = 0;
+        const aktifMembers = allMembers.filter(isAktif);
         allMembers.forEach(m => {
           const status = (m.Status_Hari_Ini || '').toString().trim();
-          if (status === 'Hadir') totalHadir++;
+          if (status === 'Hadir') { totalHadir++; if (isAktif(m)) hadirAktif++; }
           else if (status === 'Izin') totalIzin++;
         });
 
-        const persentase = allMembers.length > 0 ? ((totalHadir / allMembers.length) * 100).toFixed(1) : 0;
+        const persentase = aktifMembers.length > 0 ? ((hadirAktif / aktifMembers.length) * 100).toFixed(1) : 0;
 
-        document.getElementById('statTotalAnggota').textContent = allMembers.length;
+        const nonaktif = allMembers.length - aktifMembers.length;
+        const elNonaktif = document.getElementById('statNonaktif');
+        elNonaktif.textContent = nonaktif > 0 ? 'aktif · ' + nonaktif + ' non-aktif tidak dihitung' : '';
+        elNonaktif.classList.toggle('hidden', nonaktif === 0);
+        document.getElementById('statTotalAnggota').textContent = aktifMembers.length;
         document.getElementById('statHadir').textContent = totalHadir;
         document.getElementById('statIzin').textContent = totalIzin;
         document.getElementById('statPersen').textContent = persentase + '%';
@@ -317,11 +327,12 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         const jabatan = String(member.Role || 'User').trim();
         const isPengurus = jabatan !== '' && jabatan !== 'User';
         const jabatanBadge = isPengurus ? ' <span class="badge badge-violet ml-1 align-middle text-[10px]">' + escapeHtml(jabatan) + '</span>' : '';
+        const statusAnggotaBadge = isAktif(member) ? '' : ' <span class="badge badge-slate ml-1 align-middle text-[10px]">' + escapeHtml(statusAnggota(member)) + '</span>';
 
         return '<tr class="text-sm text-slate-700 dark:text-slate-300">' +
           '<td data-label="No" data-stack="hide" class="text-slate-400">' + (index + 1) + '</td>' +
           '<td data-label="ID" class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">' + escapeHtml(userId) + '</td>' +
-          '<td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(nama) + jabatanBadge + '</td>' +
+          '<td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(nama) + jabatanBadge + statusAnggotaBadge + '</td>' +
           '<td data-label="Gender"><span class="badge ' + genderClass + '">' + escapeHtml(gender) + '</span></td>' +
           '<td data-label="Status" class="sm:text-center"><span class="badge ' + statusClass + '">' + statusBadge + '</span></td>' +
           '<td data-label="Total Hadir" class="font-semibold whitespace-nowrap sm:text-right">' + (member.Total_Hadir || 0) + ' hari</td>' +

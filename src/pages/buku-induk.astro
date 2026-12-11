@@ -85,6 +85,7 @@ const nama = Astro.url.searchParams.get('nama') || '';
           <div>
             <div class="label">Status di Buku Induk</div>
             <div id="biStatusChips" class="flex flex-wrap gap-2"></div>
+            <p class="form-hint">Status ikut disimpan ke database. Persentase kehadiran di panel hanya menghitung anggota <b>Aktif</b>.</p>
           </div>
 
           <details id="biPeta" class="surface-muted px-4 py-3">
@@ -214,7 +215,7 @@ const nama = Astro.url.searchParams.get('nama') || '';
 <script>
   import { bacaXlsx, tulisXlsx, GAYA, namaKolom, type Sel, type SheetSpec } from '../lib/excel';
 
-  type User = { ID_User: string; Nama: string; Gender: string; Kelompok: string; Role: string };
+  type User = { ID_User: string; Nama: string; Gender: string; Kelompok: string; Role: string; Status: string };
   type Baris = {
     key: number;
     data: Record<string, string>;
@@ -313,6 +314,8 @@ const nama = Astro.url.searchParams.get('nama') || '';
     const g = genderDb(nilai(b, 'lp'));
     if (kel && norm(u.Kelompok) !== norm(kel)) beda.push('kelompok');
     if (g && norm(u.Gender) !== norm(g)) beda.push('gender');
+    const st = nilai(b, 'status');
+    if (st && norm(u.Status) !== norm(st)) beda.push('status');
     return { aksi: beda.length ? ('update' as const) : ('sama' as const), beda, u };
   }
 
@@ -331,6 +334,8 @@ const nama = Astro.url.searchParams.get('nama') || '';
           Gender: String(u.Gender || '').trim(),
           Kelompok: String(u.Kelompok || '').trim(),
           Role: String(u.Role || 'User').trim(),
+          // Status_Anggota kosong = Aktif
+          Status: String(u.Status_Anggota ?? '').trim() || 'Aktif',
         }))
         .filter((u: User) => u.Role !== 'Admin');
       usersSiap = true;
@@ -444,9 +449,9 @@ const nama = Astro.url.searchParams.get('nama') || '';
     infoLewati = iSub < 0
       ? '⚠️ Kolom Sub Kelas tidak ditemukan, jadi semua baris ikut. Atur di "Pencocokan kolom".'
       : `Diambil ${semuaBaris.length} data Usia Nikah. Dilewati: ${daftar || '-'}.`;
-    // status default: Aktif
+    // status default: semua dipilih (database menyimpan semua status; persentase hadir hanya yang Aktif)
     const statusAda = [...new Set(semuaBaris.map((b) => nilai(b, 'status') || '(kosong)'))];
-    statusAktif = new Set(statusAda.includes('Aktif') ? ['Aktif'] : statusAda);
+    statusAktif = new Set(statusAda);
     if (usersSiap) cocokkanSemua(true);
     renderFilter();
     render();
@@ -679,7 +684,7 @@ const nama = Astro.url.searchParams.get('nama') || '';
       <p>Yang akan dilakukan di spreadsheet DataUser:</p>
       <ul class="list-disc space-y-1 pl-5">
         <li><b>${r.baru.length}</b> akun anggota baru dibuat <span class="text-slate-400">(username = ID kartu, password awal <code>pass123</code>)</span></li>
-        <li><b>${r.update.length}</b> anggota diperbarui gender/kelompoknya</li>
+        <li><b>${r.update.length}</b> anggota diperbarui gender/kelompok/statusnya</li>
         <li><b>${r.sama}</b> sudah sama, dilewati</li>
       </ul>
       ${r.ditolak.length ? `<div class="alert alert-error">${r.ditolak.length} baris dilewati karena tidak bisa diupdate dari sini:${daftarTolak}</div>` : ''}
@@ -713,8 +718,9 @@ const nama = Astro.url.searchParams.get('nama') || '';
         const inf = infoBaris(b);
         if (inf.aksi === 'baru') {
           const id = buatId(dipakai);
-          await kirim({ action: 'tambah_user', id_user: id, nama: nm, gender: gender || 'Laki-laki', kelompok: kel });
-          users.push({ ID_User: id, Nama: nm, Gender: gender || 'Laki-laki', Kelompok: kel, Role: 'User' });
+          const st = nilai(b, 'status') || 'Aktif';
+          await kirim({ action: 'tambah_user', id_user: id, nama: nm, gender: gender || 'Laki-laki', kelompok: kel, status_anggota: st });
+          users.push({ ID_User: id, Nama: nm, Gender: gender || 'Laki-laki', Kelompok: kel, Role: 'User', Status: st });
           b.matchId = id;
           b.mode = 'pasti';
         } else if (inf.u) {
@@ -724,6 +730,7 @@ const nama = Astro.url.searchParams.get('nama') || '';
             nama: '',
             gender: inf.beda.includes('gender') ? gender : '',
             kelompok: inf.beda.includes('kelompok') ? kel : '',
+            status_anggota: inf.beda.includes('status') ? nilai(b, 'status') : '',
             // Ketua kelompok hanya sampai sini untuk anggotanya sendiri (lihat alasanTolak)
             ketua_kelompok: inf.u.Kelompok,
           });
@@ -738,13 +745,21 @@ const nama = Astro.url.searchParams.get('nama') || '';
     }
     sedangSimpan = false;
     $('biProgresTeks').textContent = 'Selesai';
+    const harapStatus = new Map(tugas.filter((b) => b.matchId).map((b) => [b.matchId as string, nilai(b, 'status') || 'Aktif']));
+    await muatUsers();
+    const statusBelum = [...harapStatus].filter(([id, st]) => {
+      const u = userById(id);
+      return u && norm(u.Status) !== norm(st);
+    }).length;
     render();
     tampilHasil(
       gagal.length ? 'error' : 'success',
       `${sukses} dari ${tugas.length} data berhasil disimpan ke database.` +
-        (gagal.length ? `<ul class="mt-2 list-disc pl-5 text-xs">${gagal.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : '')
+        (gagal.length ? `<ul class="mt-2 list-disc pl-5 text-xs">${gagal.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : '') +
+        (statusBelum
+          ? `<p class="mt-2 text-xs">⚠️ Status anggota (Aktif/Berhenti/dll.) belum tersimpan untuk ${statusBelum} orang: Apps Script versi terbaru belum di-deploy. Setelah di-deploy, simpan sekali lagi.</p>`
+          : '')
     );
-    muatUsers();
   });
 
   function tampilHasil(jenis: 'success' | 'error' | 'info', html: string) {
