@@ -254,9 +254,11 @@ const nama = Astro.url.searchParams.get('nama') || '';
   try {
     akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
   } catch { akun = null; }
-  const role = String(akun?.role || '').trim();
-  const boleh = INTI.includes(role) || role === 'Ketua';
-  const kelompokKunci = role === 'Ketua' ? String(akun?.kelompok || '').trim() : '';
+  // Peran bisa rangkap, dipisah koma, mis. "Ketua, Sekretaris"
+  const peran = String(akun?.role || '').split(',').map((r) => r.trim()).filter(Boolean);
+  const isInti = peran.some((r) => INTI.includes(r));
+  const boleh = isInti || peran.includes('Ketua');
+  const kelompokKunci = !isInti && peran.includes('Ketua') ? String(akun?.kelompok || '').trim() : '';
 
   // ---------- State ----------
   let users: User[] = [];

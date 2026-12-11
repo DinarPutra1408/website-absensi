@@ -205,10 +205,13 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         if (!akun || !akun.id) return;
 
         var role = String(akun.role || '').trim();
+        // Peran bisa rangkap, dipisah koma, mis. "Ketua, Sekretaris"
+        var peran = role.split(',').map(function (r) { return r.trim(); }).filter(Boolean);
+        function punya(r) { return peran.indexOf(r) > -1; }
         var nama = encodeURIComponent(akun.nama || '');
         var KELOMPOK = ['Manukan 1', 'Manukan 2', 'Candi Lontar', 'Wonorejo'];
         var INTI = ['Ketua Umum', 'Wakil Ketua'];
-        var isInti = INTI.indexOf(role) > -1;
+        var isInti = INTI.some(punya);
 
         function ketuaPanel(k) {
           return { page: 'ketua', kelompok: k, label: 'Panel Ketua · ' + k, url: '/ketua/dashboard?nama=' + nama + '&kelompok=' + encodeURIComponent(k) };
@@ -224,15 +227,17 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         var tujuan;
         if (isInti) {
           tujuan = [absensi, PANEL.admin, PANEL.sekretaris, PANEL.bendahara].concat(KELOMPOK.map(ketuaPanel), [PANEL.bukuInduk]);
-        } else if (role === 'Ketua') {
-          tujuan = [absensi, ketuaPanel(akun.kelompok || ''), PANEL.bukuInduk];
-          tujuan[1].label = 'Panel Ketua';
-        } else if (role === 'Sekretaris') {
-          tujuan = [absensi, PANEL.sekretaris];
-        } else if (role === 'Bendahara') {
-          tujuan = [absensi, PANEL.bendahara];
         } else {
-          return;
+          tujuan = [absensi];
+          if (punya('Ketua')) {
+            var pk = ketuaPanel(akun.kelompok || '');
+            pk.label = 'Panel Ketua';
+            tujuan.push(pk);
+          }
+          if (punya('Sekretaris')) tujuan.push(PANEL.sekretaris);
+          if (punya('Bendahara')) tujuan.push(PANEL.bendahara);
+          if (punya('Ketua')) tujuan.push(PANEL.bukuInduk);
+          if (tujuan.length === 1) return;
         }
 
         var pageRole = link.getAttribute('data-page-role');

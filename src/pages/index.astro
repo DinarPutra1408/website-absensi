@@ -298,6 +298,11 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
       });
     }
 
+    // Peran bisa rangkap, dipisah koma di kolom Role, mis. "Ketua, Sekretaris"
+    function daftarPeran(role) {
+      return String(role || 'User').split(',').map(r => r.trim()).filter(Boolean);
+    }
+
     function showCardModal(cardData, rememberMe) {
       loadingBox.style.display = 'none';
 
@@ -305,14 +310,18 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
       document.getElementById('cardId').textContent = cardData.id || 'TANPA_ID';
 
       const roleEl = document.getElementById('cardRole');
-      roleEl.textContent = cardData.role === 'Ketua' ? `Ketua ${cardData.kelompok}` : (cardData.role || 'User');
+      const peran = daftarPeran(cardData.role);
+      const peranUtama = peran[0] || 'User';
+      roleEl.textContent = peran.length > 1
+        ? peran.join(' · ')
+        : (peranUtama === 'Ketua' ? `Ketua ${cardData.kelompok}` : peranUtama);
       roleEl.className = 'info-val-role-portrait ' + (
-        cardData.role === 'Admin' ? 'role-admin' :
-        cardData.role === 'Bendahara' ? 'role-bendahara' :
-        cardData.role === 'Ketua' ? 'role-ketua' :
+        peranUtama === 'Admin' ? 'role-admin' :
+        peranUtama === 'Bendahara' ? 'role-bendahara' :
+        peranUtama === 'Ketua' ? 'role-ketua' :
         // Pengurus inti (Ketua Umum / Wakil Ketua) memakai warna badge ketua yang sudah ada
-        cardData.role === 'Ketua Umum' || cardData.role === 'Wakil Ketua' ? 'role-ketua' :
-        cardData.role === 'Sekretaris' ? 'role-sekretaris' :
+        peranUtama === 'Ketua Umum' || peranUtama === 'Wakil Ketua' ? 'role-ketua' :
+        peranUtama === 'Sekretaris' ? 'role-sekretaris' :
         'role-user'
       );
 
@@ -385,14 +394,16 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 
       // Admin & pengurus inti (Ketua Umum / Wakil Ketua) masuk ke Panel Admin;
       // pengurus inti bisa pindah ke panel lain lewat menu "Pindah Panel" di header.
-      if (cardData.role === "Admin" || cardData.role === "Ketua Umum" || cardData.role === "Wakil Ketua") {
+      const peran = daftarPeran(cardData.role);
+      const punya = (r) => peran.includes(r);
+      if (punya("Admin") || punya("Ketua Umum") || punya("Wakil Ketua")) {
         window.location.href = `/admin/dashboard?nama=${namaEnc}`;
-      } else if (cardData.role === "Bendahara") {
+      } else if (punya("Bendahara")) {
         window.location.href = `/bendahara/dashboard?nama=${namaEnc}`;
-      } else if (cardData.role === "Ketua") {
+      } else if (punya("Ketua")) {
         const kelompokEnc = encodeURIComponent(cardData.kelompok || '');
         window.location.href = `/ketua/dashboard?nama=${namaEnc}&kelompok=${kelompokEnc}`;
-      } else if (cardData.role === "Sekretaris") {
+      } else if (punya("Sekretaris")) {
         window.location.href = `/sekretaris/dashboard?nama=${namaEnc}`;
       } else {
         window.location.href = `/user/dashboard?id=${idEnc}&nama=${namaEnc}`;
