@@ -91,6 +91,15 @@ const hasHeroActions = Astro.slots.has('hero-actions');
             <svg class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"></path></svg>
             <span id="appRoleSwitchText"></span>
           </a>
+          <!-- Menu pindah panel untuk pengurus inti (Ketua Umum / Wakil Ketua): akses semua panel -->
+          <div id="appPanelMenu" class="relative hidden">
+            <button type="button" id="appPanelMenuBtn" class="btn btn-secondary h-10 px-3 text-xs sm:text-sm" aria-haspopup="menu" aria-expanded="false" aria-controls="appPanelMenuList">
+              <svg class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6Zm0 9.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6Zm0 9.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z"></path></svg>
+              <span class="hidden sm:inline">Pindah Panel</span><span class="sm:hidden">Panel</span>
+              <svg class="size-3.5 shrink-0 opacity-70" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"></path></svg>
+            </button>
+            <div id="appPanelMenuList" role="menu" class="absolute right-0 top-full z-50 mt-2 hidden w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/40"></div>
+          </div>
           <slot name="header-actions" />
 
           {roleCfg && nama && (
@@ -177,41 +186,101 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         });
       });
 
-      // Pengurus (Ketua/Sekretaris/Bendahara) memakai 1 akun yang sama dengan akun anggotanya:
-      // tampilkan tombol pindah antara panel pengurus dan halaman absensi pribadi.
+      // 1 orang = 1 akun. Pengurus berpindah antara halaman absensi pribadi dan panel yang boleh ia buka:
+      // - Ketua/Sekretaris/Bendahara: Absensi Saya <-> panelnya sendiri (1 tombol)
+      // - Pengurus inti (Ketua Umum / Wakil Ketua): akses semua panel (menu "Pindah Panel")
       (function () {
         var link = document.getElementById('appRoleSwitch');
         var label = document.getElementById('appRoleSwitchText');
-        if (!link || !label) return;
+        var menu = document.getElementById('appPanelMenu');
+        var menuBtn = document.getElementById('appPanelMenuBtn');
+        var menuList = document.getElementById('appPanelMenuList');
+        if (!link || !label || !menu || !menuBtn || !menuList) return;
         var akun = null;
         try {
           akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
         } catch (e) { akun = null; }
         if (!akun || !akun.id) return;
 
-        var PANEL = {
-          Ketua: { url: '/ketua/dashboard', label: 'Panel Ketua', page: 'ketua' },
-          Sekretaris: { url: '/sekretaris/dashboard', label: 'Panel Sekretaris', page: 'sekretaris' },
-          Bendahara: { url: '/bendahara/dashboard', label: 'Panel Bendahara', page: 'bendahara' }
-        };
-        var panel = PANEL[String(akun.role || '').trim()];
-        if (!panel) return;
-
+        var role = String(akun.role || '').trim();
         var nama = encodeURIComponent(akun.nama || '');
-        var pageRole = link.getAttribute('data-page-role');
-        var bodyId = document.body.getAttribute('data-user-id');
+        var KELOMPOK = ['Manukan 1', 'Manukan 2', 'Candi Lontar', 'Wonorejo'];
+        var INTI = ['Ketua Umum', 'Wakil Ketua'];
+        var isInti = INTI.indexOf(role) > -1;
 
-        if (pageRole === 'user' && bodyId === String(akun.id)) {
-          link.href = panel.url + '?nama=' + nama + (panel.page === 'ketua' ? '&kelompok=' + encodeURIComponent(akun.kelompok || '') : '');
-          label.textContent = panel.label;
-        } else if (pageRole === panel.page) {
-          link.href = '/user/dashboard?id=' + encodeURIComponent(akun.id) + '&nama=' + nama;
-          label.textContent = 'Absensi Saya';
+        function ketuaPanel(k) {
+          return { page: 'ketua', kelompok: k, label: 'Panel Ketua · ' + k, url: '/ketua/dashboard?nama=' + nama + '&kelompok=' + encodeURIComponent(k) };
+        }
+        var absensi = { page: 'user', label: 'Absensi Saya', url: '/user/dashboard?id=' + encodeURIComponent(akun.id) + '&nama=' + nama };
+        var PANEL = {
+          admin: { page: 'admin', label: 'Panel Admin', url: '/admin/dashboard?nama=' + nama },
+          sekretaris: { page: 'sekretaris', label: 'Panel Sekretaris', url: '/sekretaris/dashboard?nama=' + nama },
+          bendahara: { page: 'bendahara', label: 'Panel Bendahara', url: '/bendahara/dashboard?nama=' + nama }
+        };
+
+        var tujuan;
+        if (isInti) {
+          tujuan = [absensi, PANEL.admin, PANEL.sekretaris, PANEL.bendahara].concat(KELOMPOK.map(ketuaPanel));
+        } else if (role === 'Ketua') {
+          tujuan = [absensi, ketuaPanel(akun.kelompok || '')];
+          tujuan[1].label = 'Panel Ketua';
+        } else if (role === 'Sekretaris') {
+          tujuan = [absensi, PANEL.sekretaris];
+        } else if (role === 'Bendahara') {
+          tujuan = [absensi, PANEL.bendahara];
         } else {
           return;
         }
-        link.classList.remove('hidden');
-        link.classList.add('inline-flex');
+
+        var pageRole = link.getAttribute('data-page-role');
+        var bodyId = document.body.getAttribute('data-user-id');
+        var kelompokHalaman = (new URLSearchParams(location.search).get('kelompok') || '').trim().toLowerCase();
+        function halamanIni(t) {
+          if (t.page !== pageRole) return false;
+          if (t.page === 'user') return bodyId === String(akun.id);
+          if (t.page === 'ketua') return String(t.kelompok || '').toLowerCase() === kelompokHalaman;
+          return true;
+        }
+        // Tombol/menu hanya muncul di halaman milik akun ini (bukan di halaman orang lain)
+        if (!tujuan.some(halamanIni)) return;
+        var lain = tujuan.filter(function (t) { return !halamanIni(t); });
+
+        if (!isInti) {
+          link.href = lain[0].url;
+          label.textContent = lain[0].label;
+          link.classList.remove('hidden');
+          link.classList.add('inline-flex');
+          return;
+        }
+
+        menuList.innerHTML = '';
+        var judul = document.createElement('div');
+        judul.className = 'px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase';
+        judul.textContent = role;
+        menuList.appendChild(judul);
+        lain.forEach(function (t) {
+          var a = document.createElement('a');
+          a.href = t.url;
+          a.setAttribute('role', 'menuitem');
+          a.className = 'block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:text-slate-200 dark:hover:bg-slate-800 dark:focus:bg-slate-800';
+          a.textContent = t.label;
+          menuList.appendChild(a);
+        });
+        function setMenu(buka) {
+          menuList.classList.toggle('hidden', !buka);
+          menuBtn.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        }
+        menuBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          setMenu(menuList.classList.contains('hidden'));
+        });
+        document.addEventListener('click', function (e) {
+          if (!menu.contains(e.target)) setMenu(false);
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') setMenu(false);
+        });
+        menu.classList.remove('hidden');
       })();
 
       document.querySelectorAll('[data-logout]').forEach(function (btn) {

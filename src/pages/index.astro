@@ -310,6 +310,8 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
         cardData.role === 'Admin' ? 'role-admin' :
         cardData.role === 'Bendahara' ? 'role-bendahara' :
         cardData.role === 'Ketua' ? 'role-ketua' :
+        // Pengurus inti (Ketua Umum / Wakil Ketua) memakai warna badge ketua yang sudah ada
+        cardData.role === 'Ketua Umum' || cardData.role === 'Wakil Ketua' ? 'role-ketua' :
         cardData.role === 'Sekretaris' ? 'role-sekretaris' :
         'role-user'
       );
@@ -381,7 +383,9 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
       const namaEnc = encodeURIComponent(cardData.nama);
       const idEnc = encodeURIComponent(cardData.id);
 
-      if (cardData.role === "Admin") {
+      // Admin & pengurus inti (Ketua Umum / Wakil Ketua) masuk ke Panel Admin;
+      // pengurus inti bisa pindah ke panel lain lewat menu "Pindah Panel" di header.
+      if (cardData.role === "Admin" || cardData.role === "Ketua Umum" || cardData.role === "Wakil Ketua") {
         window.location.href = `/admin/dashboard?nama=${namaEnc}`;
       } else if (cardData.role === "Bendahara") {
         window.location.href = `/bendahara/dashboard?nama=${namaEnc}`;
