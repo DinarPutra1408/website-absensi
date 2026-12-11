@@ -1,0 +1,963 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+
+const API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+const nama = Astro.url.searchParams.get('nama') || '';
+---
+
+<AppLayout
+  title="Buku Induk · MM Tandes Barat"
+  role="pengurus"
+  nama={nama}
+  heading="Buku Induk Usia Nikah"
+  subheading="Upload Excel Buku Induk, cek & rapikan datanya, simpan ke database absensi, lalu download Excel yang sudah rapi."
+>
+  <div id="bukuInduk" data-api={API_URL} class="space-y-4 sm:space-y-6">
+
+    <!-- Tidak punya akses -->
+    <section id="biTanpaAkses" class="card hidden">
+      <div class="empty-state">
+        <div class="text-3xl">🔒</div>
+        <p class="font-semibold text-slate-600 dark:text-slate-300">Halaman ini khusus Ketua Umum, Wakil Ketua, dan Ketua Kelompok.</p>
+        <p>Login dulu dengan akun pengurus, lalu buka lagi lewat menu panel.</p>
+        <a href="/" class="btn btn-primary mt-2">Ke halaman login</a>
+      </div>
+    </section>
+
+    <div id="biApp" class="hidden space-y-4 sm:space-y-6">
+
+      <!-- LANGKAH 1: UPLOAD -->
+      <section class="card">
+        <div class="card-header">
+          <div class="flex items-start gap-3">
+            <span class="section-icon">1</span>
+            <div>
+              <h2 class="section-title">Upload file Buku Induk</h2>
+              <p class="section-desc">File .xlsx hasil ekspor Buku Induk. Hanya data <b>Usia Nikah</b> yang diambil; SMA/SMP otomatis dilewati.</p>
+            </div>
+          </div>
+          <span id="biKunciKelompok" class="badge badge-amber hidden"></span>
+        </div>
+        <div class="card-body space-y-3">
+          <label id="biDrop" for="biFile" class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-950/40 dark:hover:border-indigo-500 dark:hover:bg-indigo-500/5">
+            <svg class="size-9 text-indigo-500" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"></path></svg>
+            <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">Pilih file Excel atau tarik ke sini</span>
+            <span id="biNamaFile" class="text-xs text-slate-500 dark:text-slate-400">Format .xlsx</span>
+            <input id="biFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr-only" />
+          </label>
+          <p class="form-hint">🔐 File dibaca langsung di HP/laptop kamu. Yang disimpan ke database absensi hanya <b>Nama, Gender, dan Kelompok</b>; kolom lain (No WA, alamat, dll.) cuma ikut ke file Excel hasil ekspor.</p>
+          <div id="biStatusUser" class="text-xs text-slate-500 dark:text-slate-400">Memuat data anggota dari database…</div>
+          <div id="biError" class="alert alert-error hidden"></div>
+        </div>
+      </section>
+
+      <!-- LANGKAH 2: CEK DATA -->
+      <section id="biLangkah2" class="card hidden overflow-hidden">
+        <div class="card-header">
+          <div class="flex items-start gap-3">
+            <span class="section-icon">2</span>
+            <div>
+              <h2 class="section-title">Cek &amp; rapikan data</h2>
+              <p class="section-desc">Pilih kelompok &amp; status, cek akun di database, klik <b>Edit</b> kalau ada yang salah.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body space-y-4">
+          <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div class="stat-card"><span class="stat-accent bg-slate-400"></span><div class="stat-label">Ditampilkan</div><div id="biStatTampil" class="stat-value">0</div></div>
+            <div class="stat-card"><span class="stat-accent bg-emerald-500"></span><div class="stat-label">Sudah ada</div><div id="biStatAda" class="stat-value text-emerald-600 dark:text-emerald-400">0</div></div>
+            <div class="stat-card"><span class="stat-accent bg-indigo-500"></span><div class="stat-label">Akun baru</div><div id="biStatBaru" class="stat-value text-indigo-600 dark:text-indigo-400">0</div></div>
+            <div class="stat-card"><span class="stat-accent bg-amber-500"></span><div class="stat-label">Perlu update / cek</div><div id="biStatUpdate" class="stat-value text-amber-600 dark:text-amber-400">0</div></div>
+          </div>
+          <p id="biInfoLewati" class="text-xs text-slate-500 dark:text-slate-400"></p>
+
+          <div class="grid gap-3 md:grid-cols-[14rem_1fr]">
+            <div>
+              <label class="label" for="biKelompok">Kelompok</label>
+              <select id="biKelompok" class="input"></select>
+            </div>
+            <div>
+              <label class="label" for="biCari">Cari nama</label>
+              <input id="biCari" type="text" class="input" placeholder="Ketik nama…" autocomplete="off" />
+            </div>
+          </div>
+          <div>
+            <div class="label">Status di Buku Induk</div>
+            <div id="biStatusChips" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <details id="biPeta" class="surface-muted px-4 py-3">
+            <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Pencocokan kolom <span class="font-normal text-slate-400">(ubah kalau judul kolom di file beda)</span></summary>
+            <div id="biPetaIsi" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"></div>
+            <p class="form-hint">Mengubah pencocokan kolom akan membaca ulang file (hasil edit per baris ikut di-reset).</p>
+          </details>
+        </div>
+
+        <div class="flex gap-2 border-t border-slate-200 px-4 py-3 sm:hidden dark:border-slate-800">
+          <button type="button" data-centang="1" class="btn btn-secondary btn-sm flex-1">Centang semua</button>
+          <button type="button" data-centang="0" class="btn btn-secondary btn-sm flex-1">Kosongkan</button>
+        </div>
+        <div class="table-wrap border-t border-slate-200 dark:border-slate-800">
+          <table class="table table-stack">
+            <thead>
+              <tr>
+                <th>
+                  <label class="inline-flex items-center gap-2 normal-case tracking-normal">
+                    <input id="biPilihSemua" type="checkbox" class="size-4 accent-indigo-600" />
+                    <span class="uppercase tracking-wider">Nama</span>
+                  </label>
+                </th>
+                <th>L/P</th>
+                <th>Kelompok</th>
+                <th>Status</th>
+                <th>Akun di database</th>
+                <th class="text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="biTabel"></tbody>
+          </table>
+        </div>
+        <div id="biKosong" class="empty-state hidden">
+          <div class="text-3xl">🔍</div>
+          <p>Tidak ada data yang cocok dengan filter</p>
+        </div>
+      </section>
+
+      <!-- LANGKAH 3: SIMPAN & EKSPOR -->
+      <section id="biLangkah3" class="card hidden">
+        <div class="card-header">
+          <div class="flex items-start gap-3">
+            <span class="section-icon">3</span>
+            <div>
+              <h2 class="section-title">Simpan ke database &amp; ekspor Excel</h2>
+              <p class="section-desc">Yang diproses hanya baris yang <b>dicentang</b> dan sedang tampil.</p>
+            </div>
+          </div>
+        </div>
+        <div class="card-body space-y-5">
+          <div>
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="label mb-0">Kolom yang ikut diekspor</div>
+              <div class="flex gap-2">
+                <button type="button" id="biKolomSemua" class="btn btn-ghost btn-sm">Pilih semua</button>
+                <button type="button" id="biKolomInti" class="btn btn-ghost btn-sm">Kolom inti saja</button>
+              </div>
+            </div>
+            <div id="biKolomChips" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div class="grid gap-2 sm:grid-cols-2">
+            <button type="button" id="biBtnSimpan" class="btn btn-primary btn-lg">
+              <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 5.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"></path></svg>
+              Simpan ke Database
+            </button>
+            <button type="button" id="biBtnEkspor" class="btn btn-success btn-lg">
+              <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"></path></svg>
+              Download Excel
+            </button>
+          </div>
+
+          <div id="biProgres" class="hidden space-y-2">
+            <div class="flex justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span id="biProgresTeks">Menyimpan…</span><span id="biProgresAngka">0/0</span>
+            </div>
+            <div class="progress"><div id="biProgresBar" class="progress-bar bg-indigo-600" style="width:0%"></div></div>
+          </div>
+          <div id="biHasil" class="hidden"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT BARIS -->
+  <div id="biModalEdit" class="modal hidden">
+    <div class="modal-panel sm:max-w-2xl">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">Edit data</h3>
+          <p class="section-desc">Perubahan dipakai saat simpan ke database &amp; ekspor Excel.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label class="label" for="biEditAkun">Akun di database</label>
+          <select id="biEditAkun" class="input"></select>
+          <p class="form-hint">Pilih akun yang sama orangnya. Kosongkan (Buat akun baru) kalau memang belum punya akun.</p>
+        </div>
+        <div id="biEditKolom" class="grid gap-3 sm:grid-cols-2"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="biEditBatal" class="btn btn-secondary flex-1">Batal</button>
+        <button type="button" id="biEditSimpan" class="btn btn-primary flex-1">Simpan perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI SIMPAN -->
+  <div id="biModalKonfirmasi" class="modal hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 class="modal-title">Simpan ke database?</h3>
+      </div>
+      <div class="modal-body">
+        <div id="biKonfirmasiIsi" class="space-y-2 text-sm text-slate-600 dark:text-slate-300"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="biKonfirmasiBatal" class="btn btn-secondary flex-1">Batal</button>
+        <button type="button" id="biKonfirmasiYa" class="btn btn-primary flex-1">Ya, simpan</button>
+      </div>
+    </div>
+  </div>
+</AppLayout>
+
+<script>
+  import { bacaXlsx, tulisXlsx, GAYA, namaKolom, type Sel, type SheetSpec } from '../lib/excel';
+
+  type User = { ID_User: string; Nama: string; Gender: string; Kelompok: string; Role: string };
+  type Baris = {
+    key: number;
+    data: Record<string, string>;
+    pilih: boolean;
+    matchId: string | null;
+    mode: 'pasti' | 'mirip' | 'manual' | 'baru';
+  };
+  type PetaKey = 'nama' | 'lp' | 'kelompok' | 'subkelas' | 'status';
+
+  const root = document.getElementById('bukuInduk') as HTMLElement;
+  const API_URL = root.dataset.api || '';
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  const KELOMPOK = ['Manukan 1', 'Manukan 2', 'Candi Lontar', 'Wonorejo'];
+  const INTI = ['Ketua Umum', 'Wakil Ketua'];
+  const KOLOM_WAJIB: { key: PetaKey; label: string; alias: string[] }[] = [
+    { key: 'nama', label: 'Nama', alias: ['nama lengkap', 'nama'] },
+    { key: 'lp', label: 'L/P', alias: ['l/p', 'jenis kelamin', 'gender', 'jk', 'l / p'] },
+    { key: 'kelompok', label: 'Kelompok', alias: ['kelompok'] },
+    { key: 'subkelas', label: 'Sub Kelas', alias: ['sub kelas', 'subkelas', 'kategori'] },
+    { key: 'status', label: 'Status', alias: ['status'] },
+  ];
+  const KOLOM_ID = 'ID Anggota';
+  const KOLOM_INTI = ['No', 'Nama Lengkap', KOLOM_ID, 'L/P', 'Tanggal Lahir', 'Umur', 'Kelompok', 'Status', 'No WA Pribadi'];
+  const KOLOM_ANGKA = new Set(['no', 'umur', 'hadir 3 bln', 'tercatat 3 bln', '% hadir 3 bln']);
+  const LEBAR: Record<string, number> = {
+    'No': 5, 'Nama Lengkap': 30, 'L/P': 6, 'Tempat Lahir': 16, 'Tanggal Lahir': 15, 'Umur': 7, 'Kelas': 16, 'Sub Kelas': 13,
+    'Detail Kelas': 12, 'Desa': 16, 'Kelompok': 18, 'Status': 10, 'Jabatan': 18, 'Nama Wali': 22, 'No WA Wali': 16,
+    'No WA Pribadi': 16, 'Alamat': 30, 'Kuliah (Kampus · Jurusan)': 28, 'Kerja (Tempat · Posisi)': 28, 'Mubaligh / Ghot': 12,
+    'Kesiapan Nikah': 16, 'Hobi': 18, 'Hadir 3 Bln': 10, 'Tercatat 3 Bln': 11, '% Hadir 3 Bln': 11, 'Terakhir Hadir': 15,
+    [KOLOM_ID]: 12,
+  };
+
+  // ---------- Akses ----------
+  let akun: any = null;
+  try {
+    akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
+  } catch { akun = null; }
+  const role = String(akun?.role || '').trim();
+  const boleh = INTI.includes(role) || role === 'Ketua';
+  const kelompokKunci = role === 'Ketua' ? String(akun?.kelompok || '').trim() : '';
+
+  // ---------- State ----------
+  let users: User[] = [];
+  let usersSiap = false;
+  let sheetRows: string[][] = [];
+  let headerIdx = -1;
+  let headers: string[] = [];
+  let peta: Record<PetaKey, string> = { nama: '', lp: '', kelompok: '', subkelas: '', status: '' };
+  let semuaBaris: Baris[] = [];
+  let infoLewati = '';
+  let statusAktif = new Set<string>();
+  let kolomEkspor = new Set<string>();
+  let barisEditKey = -1;
+  let sedangSimpan = false;
+
+  // ---------- Util ----------
+  const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const norm = (s: unknown) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const varian = (nama: string) => {
+    const n = String(nama || '');
+    const dalam = (n.match(/\(([^)]+)\)/) || [])[1] || '';
+    const luar = n.replace(/\(.*?\)/g, '');
+    return [norm(n), norm(luar), norm(dalam)].filter(Boolean);
+  };
+  function dice(a: string, b: string): number {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    const gram = (s: string) => {
+      const t = s.replace(/ /g, '');
+      const m = new Map<string, number>();
+      for (let i = 0; i < t.length - 1; i++) m.set(t.slice(i, i + 2), (m.get(t.slice(i, i + 2)) || 0) + 1);
+      return m;
+    };
+    const A = gram(a), B = gram(b);
+    let inter = 0, na = 0, nb = 0;
+    A.forEach((v) => (na += v));
+    B.forEach((v) => (nb += v));
+    A.forEach((v, k) => (inter += Math.min(v, B.get(k) || 0)));
+    return na + nb ? (2 * inter) / (na + nb) : 0;
+  }
+  const genderDb = (lp: string) => {
+    const g = norm(lp);
+    if (g === 'l' || g.startsWith('laki')) return 'Laki-laki';
+    if (g === 'p' || g.startsWith('perem') || g.startsWith('wanita')) return 'Perempuan';
+    return '';
+  };
+  const nilai = (b: Baris, key: PetaKey) => (peta[key] ? String(b.data[peta[key]] ?? '').trim() : '');
+  const userById = (id: string | null) => (id ? users.find((u) => u.ID_User === id) : undefined);
+
+  function infoBaris(b: Baris) {
+    const u = userById(b.matchId);
+    if (!u) return { aksi: 'baru' as const, beda: [] as string[], u };
+    const beda: string[] = [];
+    const kel = nilai(b, 'kelompok');
+    const g = genderDb(nilai(b, 'lp'));
+    if (kel && norm(u.Kelompok) !== norm(kel)) beda.push('kelompok');
+    if (g && norm(u.Gender) !== norm(g)) beda.push('gender');
+    return { aksi: beda.length ? ('update' as const) : ('sama' as const), beda, u };
+  }
+
+  // ---------- Data anggota dari database ----------
+  async function muatUsers() {
+    const st = $('biStatusUser');
+    st.textContent = 'Memuat data anggota dari database…';
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      users = (data.users || [])
+        .filter((u: any) => u.ID_User)
+        .map((u: any) => ({
+          ID_User: String(u.ID_User).trim(),
+          Nama: String(u.Nama || '').trim(),
+          Gender: String(u.Gender || '').trim(),
+          Kelompok: String(u.Kelompok || '').trim(),
+          Role: String(u.Role || 'User').trim(),
+        }))
+        .filter((u: User) => u.Role !== 'Admin');
+      usersSiap = true;
+      st.textContent = `✓ ${users.length} anggota di database siap dicocokkan.`;
+      if (semuaBaris.length) { cocokkanSemua(false); render(); }
+    } catch (err) {
+      usersSiap = false;
+      st.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Gagal memuat data anggota.</span> <button type="button" id="biCobaLagi" class="font-semibold text-indigo-600 underline dark:text-indigo-400">Coba lagi</button>`;
+      $('biCobaLagi')?.addEventListener('click', muatUsers);
+    }
+  }
+
+  // ---------- Pencocokan nama ----------
+  function cocokkanSemua(paksa: boolean) {
+    const dipakai = new Set<string>();
+    // Pertahankan pilihan manual
+    semuaBaris.forEach((b) => {
+      if (!paksa && b.mode === 'manual' && b.matchId) dipakai.add(b.matchId);
+    });
+    const perlu = semuaBaris.filter((b) => paksa || b.mode !== 'manual');
+    // 1) nama persis sama (termasuk nama di dalam kurung)
+    perlu.forEach((b) => {
+      const nb = norm(nilai(b, 'nama'));
+      const kel = norm(nilai(b, 'kelompok'));
+      const kandidat = users.filter((u) => !dipakai.has(u.ID_User) && varian(u.Nama).includes(nb));
+      const pilih = kandidat.find((u) => norm(u.Kelompok) === kel) || kandidat[0];
+      if (pilih) { b.matchId = pilih.ID_User; b.mode = 'pasti'; dipakai.add(pilih.ID_User); }
+      else { b.matchId = null; b.mode = 'baru'; }
+    });
+    // 2) nama mirip (salah ketik), utamakan kelompok yang sama
+    perlu.filter((b) => b.mode === 'baru').forEach((b) => {
+      const nb = norm(nilai(b, 'nama'));
+      const kel = norm(nilai(b, 'kelompok'));
+      let terbaik: User | null = null;
+      let skor = 0;
+      users.forEach((u) => {
+        if (dipakai.has(u.ID_User)) return;
+        const s = Math.max(...varian(u.Nama).map((v) => dice(nb, v))) - (norm(u.Kelompok) === kel ? 0 : 0.08);
+        if (s > skor) { skor = s; terbaik = u; }
+      });
+      if (terbaik && skor >= 0.8) {
+        b.matchId = (terbaik as User).ID_User;
+        b.mode = 'mirip';
+        dipakai.add((terbaik as User).ID_User);
+      }
+    });
+  }
+
+  // ---------- Baca file ----------
+  function tampilkanError(pesan: string) {
+    const el = $('biError');
+    el.textContent = pesan;
+    el.classList.toggle('hidden', !pesan);
+  }
+
+  async function bacaFile(file: File) {
+    tampilkanError('');
+    $('biNamaFile').textContent = file.name;
+    try {
+      const sheets = bacaXlsx(await file.arrayBuffer());
+      const kandidat = sheets
+        .map((s) => ({ s, h: s.rows.slice(0, 25).findIndex((r) => r.some((c) => ['nama lengkap', 'nama'].includes(norm(c)))) }))
+        .filter((x) => x.h >= 0);
+      const pilih = kandidat.find((x) => /data/i.test(x.s.name)) || kandidat[0];
+      if (!pilih) throw new Error('Kolom "Nama Lengkap" tidak ditemukan. Pastikan ini file Buku Induk.');
+      sheetRows = pilih.s.rows;
+      headerIdx = pilih.h;
+      headers = sheetRows[headerIdx].map((h) => String(h || '').trim());
+      peta = { nama: '', lp: '', kelompok: '', subkelas: '', status: '' };
+      KOLOM_WAJIB.forEach((k) => {
+        const h = headers.find((x) => x && (k.alias.includes(x.toLowerCase().trim()) || k.alias.includes(norm(x))));
+        peta[k.key] = h || '';
+      });
+      bangunBaris();
+      renderPeta();
+      kolomEkspor = new Set([KOLOM_ID, ...headers.filter(Boolean)]);
+      renderKolomChips();
+      $('biLangkah2').classList.remove('hidden');
+      $('biLangkah3').classList.remove('hidden');
+      ($('biPeta') as HTMLDetailsElement).open = KOLOM_WAJIB.some((k) => !peta[k.key]);
+    } catch (err: any) {
+      tampilkanError(err?.message || 'File tidak bisa dibaca.');
+    }
+  }
+
+  function bangunBaris() {
+    const idxOf = (h: string) => headers.indexOf(h);
+    const iNama = idxOf(peta.nama);
+    const iSub = idxOf(peta.subkelas);
+    const iNo = headers.findIndex((h) => norm(h) === 'no');
+    const lewati = new Map<string, number>();
+    semuaBaris = [];
+    for (let r = headerIdx + 1; r < sheetRows.length; r++) {
+      const row = sheetRows[r] || [];
+      const namaVal = iNama >= 0 ? String(row[iNama] || '').trim() : '';
+      if (!namaVal || /^total\b/i.test(namaVal)) continue;
+      if (iNo >= 0 && row[iNo] && isNaN(Number(row[iNo]))) continue;
+      const data: Record<string, string> = {};
+      headers.forEach((h, i) => { if (h) data[h] = String(row[i] ?? '').trim(); });
+      if (iSub >= 0) {
+        const sub = String(row[iSub] || '').trim();
+        if (norm(sub) !== 'usia nikah') {
+          const k = sub || '(kosong)';
+          lewati.set(k, (lewati.get(k) || 0) + 1);
+          continue;
+        }
+      }
+      semuaBaris.push({ key: semuaBaris.length, data, pilih: true, matchId: null, mode: 'baru' });
+    }
+    const daftar = [...lewati.entries()].map(([k, v]) => `${v} ${k}`).join(', ');
+    infoLewati = iSub < 0
+      ? '⚠️ Kolom Sub Kelas tidak ditemukan, jadi semua baris ikut. Atur di "Pencocokan kolom".'
+      : `Diambil ${semuaBaris.length} data Usia Nikah. Dilewati: ${daftar || '-'}.`;
+    // status default: Aktif
+    const statusAda = [...new Set(semuaBaris.map((b) => nilai(b, 'status') || '(kosong)'))];
+    statusAktif = new Set(statusAda.includes('Aktif') ? ['Aktif'] : statusAda);
+    if (usersSiap) cocokkanSemua(true);
+    renderFilter();
+    render();
+  }
+
+  // ---------- Filter ----------
+  function renderFilter() {
+    const sel = $<HTMLSelectElement>('biKelompok');
+    const dariFile = [...new Set(semuaBaris.map((b) => nilai(b, 'kelompok')).filter(Boolean))];
+    const opsi = [...new Set([...KELOMPOK, ...dariFile])];
+    if (kelompokKunci) {
+      sel.innerHTML = `<option value="${esc(kelompokKunci)}">${esc(kelompokKunci)}</option>`;
+      sel.disabled = true;
+    } else {
+      const lama = sel.value;
+      sel.innerHTML = '<option value="">Semua kelompok</option>' + opsi.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+      sel.value = opsi.includes(lama) ? lama : '';
+    }
+    const statusAda = [...new Set(semuaBaris.map((b) => nilai(b, 'status') || '(kosong)'))];
+    $('biStatusChips').innerHTML = statusAda
+      .map((s) => {
+        const n = semuaBaris.filter((b) => (nilai(b, 'status') || '(kosong)') === s && cocokKelompok(b)).length;
+        return `<button type="button" data-status="${esc(s)}" class="chip ${statusAktif.has(s) ? 'chip-active' : ''}">${esc(s)} <span class="opacity-70">${n}</span></button>`;
+      })
+      .join('');
+  }
+
+  function cocokKelompok(b: Baris) {
+    const k = kelompokKunci || $<HTMLSelectElement>('biKelompok').value;
+    return !k || norm(nilai(b, 'kelompok')) === norm(k);
+  }
+
+  function barisTampil(): Baris[] {
+    const cari = norm($<HTMLInputElement>('biCari').value);
+    return semuaBaris.filter(
+      (b) => cocokKelompok(b) && statusAktif.has(nilai(b, 'status') || '(kosong)') && (!cari || norm(nilai(b, 'nama')).includes(cari))
+    );
+  }
+
+  // ---------- Render tabel ----------
+  function badgeAkun(b: Baris) {
+    if (!usersSiap) return '<span class="badge badge-slate">Memuat…</span>';
+    const inf = infoBaris(b);
+    if (inf.aksi === 'baru') return '<span class="badge badge-indigo">Akun baru</span>';
+    const id = `<span class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">${esc(inf.u!.ID_User)}</span>`;
+    const namaDb = norm(inf.u!.Nama) !== norm(nilai(b, 'nama'))
+      ? `<div class="mt-0.5 max-w-[16rem] truncate text-[11px] text-slate-400">${esc(inf.u!.Nama)}</div>` : '';
+    let badge = '<span class="badge badge-emerald">Sudah ada</span>';
+    if (b.mode === 'mirip') badge = '<span class="badge badge-amber">Nama mirip, cek</span>';
+    if (inf.aksi === 'update') badge += ` <span class="badge badge-amber">Update ${inf.beda.join(' & ')}</span>`;
+    return `<div class="flex flex-wrap items-center gap-1.5">${id} ${badge}</div>${namaDb}`;
+  }
+
+  function render() {
+    const tampil = barisTampil();
+    const tbody = $('biTabel');
+    tbody.innerHTML = tampil
+      .map((b) => {
+        const umur = b.data['Umur'] ? `<span class="text-xs font-normal text-slate-400"> · ${esc(b.data['Umur'])} th</span>` : '';
+        return `<tr class="text-sm text-slate-700 dark:text-slate-300 ${b.pilih ? '' : 'opacity-50'}">
+          <td data-stack="title" class="font-semibold text-slate-900 dark:text-white">
+            <label class="flex cursor-pointer items-center gap-3">
+              <input type="checkbox" data-pilih="${b.key}" class="size-4 shrink-0 accent-indigo-600" ${b.pilih ? 'checked' : ''} />
+              <span>${esc(nilai(b, 'nama'))}${umur}</span>
+            </label>
+          </td>
+          <td data-label="L/P">${esc(nilai(b, 'lp'))}</td>
+          <td data-label="Kelompok">${esc(nilai(b, 'kelompok'))}</td>
+          <td data-label="Status">${esc(nilai(b, 'status'))}</td>
+          <td data-label="Akun">${badgeAkun(b)}</td>
+          <td data-label="Aksi" class="sm:text-center"><button type="button" data-edit="${b.key}" class="btn btn-sm btn-secondary">Edit</button></td>
+        </tr>`;
+      })
+      .join('');
+    $('biKosong').classList.toggle('hidden', tampil.length > 0);
+
+    const dipilih = tampil.filter((b) => b.pilih);
+    const inf = dipilih.map(infoBaris);
+    $('biStatTampil').textContent = `${dipilih.length}/${tampil.length}`;
+    $('biStatAda').textContent = String(inf.filter((i) => i.aksi === 'sama').length);
+    $('biStatBaru').textContent = usersSiap ? String(inf.filter((i) => i.aksi === 'baru').length) : '-';
+    $('biStatUpdate').textContent = String(dipilih.filter((b, i) => inf[i].aksi === 'update' || b.mode === 'mirip').length);
+    $('biInfoLewati').textContent = infoLewati;
+    const semuaCek = $<HTMLInputElement>('biPilihSemua');
+    semuaCek.checked = tampil.length > 0 && tampil.every((b) => b.pilih);
+    semuaCek.indeterminate = tampil.some((b) => b.pilih) && !semuaCek.checked;
+    ($('biBtnSimpan') as HTMLButtonElement).disabled = !usersSiap || sedangSimpan;
+  }
+
+  // ---------- Pencocokan kolom ----------
+  function renderPeta() {
+    $('biPetaIsi').innerHTML = KOLOM_WAJIB.map(
+      (k) => `<div>
+        <label class="label" for="biPeta_${k.key}">${esc(k.label)}${peta[k.key] ? '' : ' <span class="text-rose-500">· belum ada</span>'}</label>
+        <select id="biPeta_${k.key}" data-peta="${k.key}" class="input">
+          <option value="">(tidak ada)</option>
+          ${headers.filter(Boolean).map((h) => `<option value="${esc(h)}" ${peta[k.key] === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}
+        </select>
+      </div>`
+    ).join('');
+  }
+
+  // ---------- Kolom ekspor ----------
+  function kolomUrut(): string[] {
+    const hs = headers.filter(Boolean);
+    const iNama = hs.indexOf(peta.nama);
+    const urut = [...hs];
+    urut.splice(iNama >= 0 ? iNama + 1 : 0, 0, KOLOM_ID);
+    return urut;
+  }
+  function renderKolomChips() {
+    $('biKolomChips').innerHTML = kolomUrut()
+      .map((h) => `<button type="button" data-kolom="${esc(h)}" class="chip ${kolomEkspor.has(h) ? 'chip-active' : ''}">${esc(h)}</button>`)
+      .join('');
+  }
+
+  // ---------- Modal edit ----------
+  function bukaModal(id: string) { const m = $(id); m.classList.remove('hidden'); m.classList.add('flex'); }
+  function tutupModal(id: string) { const m = $(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+  function bukaEdit(key: number) {
+    const b = semuaBaris[key];
+    if (!b) return;
+    barisEditKey = key;
+    const urutUser = [...users].sort((a, c) => (a.Kelompok + a.Nama).localeCompare(c.Kelompok + c.Nama));
+    $('biEditAkun').innerHTML =
+      '<option value="">— Buat akun baru —</option>' +
+      urutUser.map((u) => `<option value="${esc(u.ID_User)}" ${u.ID_User === b.matchId ? 'selected' : ''}>${esc(u.ID_User)} · ${esc(u.Nama)} · ${esc(u.Kelompok || '-')}</option>`).join('');
+    $('biEditKolom').innerHTML = headers
+      .filter(Boolean)
+      .map((h, i) => {
+        const id = `biEditF_${i}`;
+        const wajib = h === peta.nama ? ' <span class="text-rose-500">*</span>' : '';
+        if (h === peta.kelompok) {
+          const opsi = [...new Set([...KELOMPOK, b.data[h]].filter(Boolean))];
+          return `<div><label class="label" for="${id}">${esc(h)}</label><select id="${id}" data-field="${esc(h)}" class="input" ${kelompokKunci ? 'disabled' : ''}>${opsi.map((k) => `<option ${k === b.data[h] ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>`;
+        }
+        if (h === peta.lp) {
+          return `<div><label class="label" for="${id}">${esc(h)}</label><select id="${id}" data-field="${esc(h)}" class="input">${['L', 'P'].map((v) => `<option ${v === b.data[h] ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
+        }
+        return `<div><label class="label" for="${id}">${esc(h)}${wajib}</label><input id="${id}" data-field="${esc(h)}" class="input" value="${esc(b.data[h])}" /></div>`;
+      })
+      .join('');
+    bukaModal('biModalEdit');
+  }
+
+  $('biEditBatal').addEventListener('click', () => tutupModal('biModalEdit'));
+  $('biEditSimpan').addEventListener('click', () => {
+    const b = semuaBaris[barisEditKey];
+    if (!b) return;
+    const baru: Record<string, string> = { ...b.data };
+    $('biEditKolom').querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-field]').forEach((el) => {
+      baru[el.dataset.field!] = el.value.trim();
+    });
+    if (peta.nama && !baru[peta.nama]) { alert('Nama tidak boleh kosong.'); return; }
+    const pilihId = $<HTMLSelectElement>('biEditAkun').value || null;
+    if (pilihId) {
+      const lain = semuaBaris.find((x) => x !== b && x.matchId === pilihId);
+      if (lain && !confirm(`Akun ${pilihId} sudah dipakai baris "${nilai(lain, 'nama')}". Pindahkan ke baris ini?`)) return;
+      if (lain) { lain.matchId = null; lain.mode = 'baru'; }
+    }
+    b.data = baru;
+    b.matchId = pilihId;
+    b.mode = pilihId ? 'manual' : 'baru';
+    tutupModal('biModalEdit');
+    renderFilter();
+    render();
+  });
+
+  // ---------- Simpan ke database ----------
+  function buatId(dipakai: Set<string>) {
+    for (let i = 0; i < 200; i++) {
+      const id = 'USR' + Math.floor(1000 + Math.random() * 9000);
+      if (!dipakai.has(id)) { dipakai.add(id); return id; }
+    }
+    const id = 'USR' + Date.now().toString().slice(-6);
+    dipakai.add(id);
+    return id;
+  }
+
+  async function kirim(params: Record<string, string>) {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: new URLSearchParams(params).toString(),
+    });
+    const teks = await res.text();
+    if (!teks.includes('KATA_KUNCI_SUKSES')) throw new Error(teks.replace('KATA_KUNCI_GAGAL: ', '') || 'Gagal');
+    return teks;
+  }
+
+  // Apps Script hanya mengizinkan update kalau ketua_kelompok = kelompok anggota saat ini di database
+  function alasanTolak(b: Baris): string {
+    const inf = infoBaris(b);
+    if (inf.aksi !== 'update' || !inf.u) return '';
+    if (!inf.u.Kelompok) return 'kelompok di database kosong, isi dulu langsung di spreadsheet';
+    if (kelompokKunci && norm(inf.u.Kelompok) !== norm(kelompokKunci))
+      return `terdaftar di kelompok ${inf.u.Kelompok}, minta Ketua Umum/Wakil Ketua yang memindahkan`;
+    return '';
+  }
+
+  function rencanaSimpan() {
+    const target = barisTampil().filter((b) => b.pilih);
+    const baru = target.filter((b) => infoBaris(b).aksi === 'baru');
+    const semuaUpdate = target.filter((b) => infoBaris(b).aksi === 'update');
+    const update = semuaUpdate.filter((b) => !alasanTolak(b));
+    const ditolak = semuaUpdate.filter((b) => alasanTolak(b));
+    const mirip = target.filter((b) => b.mode === 'mirip');
+    return { target, baru, update, ditolak, mirip, sama: target.length - baru.length - semuaUpdate.length };
+  }
+
+  $('biBtnSimpan').addEventListener('click', () => {
+    if (!usersSiap) return;
+    const r = rencanaSimpan();
+    const daftarTolak = r.ditolak.length
+      ? `<ul class="mt-2 list-disc pl-5 text-xs">${r.ditolak.map((b) => `<li>${esc(nilai(b, 'nama'))}: ${esc(alasanTolak(b))}</li>`).join('')}</ul>`
+      : '';
+    if (!r.baru.length && !r.update.length) {
+      tampilHasil(r.ditolak.length ? 'error' : 'info', r.ditolak.length
+        ? `Tidak ada yang bisa disimpan. ${r.ditolak.length} baris tidak bisa diupdate dari sini:${daftarTolak}`
+        : 'Tidak ada yang perlu disimpan: semua baris yang dicentang sudah sama dengan database.');
+      return;
+    }
+    const salahKel = kelompokKunci ? [...r.baru, ...r.update].filter((b) => norm(nilai(b, 'kelompok')) !== norm(kelompokKunci)) : [];
+    if (salahKel.length) {
+      tampilHasil('error', `Ada ${salahKel.length} baris di luar kelompok ${kelompokKunci}. Ketua kelompok hanya bisa menyimpan anggota kelompoknya sendiri.`);
+      return;
+    }
+    $('biKonfirmasiIsi').innerHTML = `
+      <p>Yang akan dilakukan di spreadsheet DataUser:</p>
+      <ul class="list-disc space-y-1 pl-5">
+        <li><b>${r.baru.length}</b> akun anggota baru dibuat <span class="text-slate-400">(username = ID kartu, password awal <code>pass123</code>)</span></li>
+        <li><b>${r.update.length}</b> anggota diperbarui gender/kelompoknya</li>
+        <li><b>${r.sama}</b> sudah sama, dilewati</li>
+      </ul>
+      ${r.ditolak.length ? `<div class="alert alert-error">${r.ditolak.length} baris dilewati karena tidak bisa diupdate dari sini:${daftarTolak}</div>` : ''}
+      ${r.mirip.length ? `<p class="alert alert-info">${r.mirip.length} baris "nama mirip" dianggap orang yang sama dengan akun yang ditautkan. Kalau ada yang salah, batalkan lalu perbaiki lewat tombol Edit.</p>` : ''}
+      <p class="text-xs text-slate-400">Nama di database tidak diubah. Tidak ada data yang dihapus.</p>`;
+    bukaModal('biModalKonfirmasi');
+  });
+  $('biKonfirmasiBatal').addEventListener('click', () => tutupModal('biModalKonfirmasi'));
+
+  $('biKonfirmasiYa').addEventListener('click', async () => {
+    tutupModal('biModalKonfirmasi');
+    const r = rencanaSimpan();
+    const tugas = [...r.baru, ...r.update];
+    if (!tugas.length) return;
+    sedangSimpan = true;
+    render();
+    const dipakai = new Set(users.map((u) => u.ID_User));
+    const gagal: string[] = [];
+    let sukses = 0;
+    const bar = $('biProgresBar');
+    $('biProgres').classList.remove('hidden');
+    $('biHasil').classList.add('hidden');
+    for (let i = 0; i < tugas.length; i++) {
+      const b = tugas[i];
+      const nm = nilai(b, 'nama');
+      const kel = kelompokKunci || nilai(b, 'kelompok');
+      const gender = genderDb(nilai(b, 'lp'));
+      $('biProgresTeks').textContent = `Menyimpan ${nm}…`;
+      $('biProgresAngka').textContent = `${i + 1}/${tugas.length}`;
+      try {
+        const inf = infoBaris(b);
+        if (inf.aksi === 'baru') {
+          const id = buatId(dipakai);
+          await kirim({ action: 'tambah_user', id_user: id, nama: nm, gender: gender || 'Laki-laki', kelompok: kel });
+          users.push({ ID_User: id, Nama: nm, Gender: gender || 'Laki-laki', Kelompok: kel, Role: 'User' });
+          b.matchId = id;
+          b.mode = 'pasti';
+        } else if (inf.u) {
+          await kirim({
+            action: 'update_user_kelompok',
+            user_id: inf.u.ID_User,
+            nama: '',
+            gender: inf.beda.includes('gender') ? gender : '',
+            kelompok: inf.beda.includes('kelompok') ? kel : '',
+            // Ketua kelompok hanya sampai sini untuk anggotanya sendiri (lihat alasanTolak)
+            ketua_kelompok: inf.u.Kelompok,
+          });
+          if (inf.beda.includes('gender')) inf.u.Gender = gender;
+          if (inf.beda.includes('kelompok')) inf.u.Kelompok = kel;
+        }
+        sukses++;
+      } catch (err: any) {
+        gagal.push(`${nm}: ${err?.message || 'gagal'}`);
+      }
+      bar.style.width = `${Math.round(((i + 1) / tugas.length) * 100)}%`;
+    }
+    sedangSimpan = false;
+    $('biProgresTeks').textContent = 'Selesai';
+    render();
+    tampilHasil(
+      gagal.length ? 'error' : 'success',
+      `${sukses} dari ${tugas.length} data berhasil disimpan ke database.` +
+        (gagal.length ? `<ul class="mt-2 list-disc pl-5 text-xs">${gagal.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : '')
+    );
+    muatUsers();
+  });
+
+  function tampilHasil(jenis: 'success' | 'error' | 'info', html: string) {
+    const el = $('biHasil');
+    el.className = `alert alert-${jenis}`;
+    el.innerHTML = html;
+  }
+
+  // ---------- Ekspor Excel ----------
+  function ekspor() {
+    const rows = barisTampil().filter((b) => b.pilih);
+    if (!rows.length) { tampilHasil('error', 'Tidak ada baris yang dicentang untuk diekspor.'); return; }
+    const kolom = kolomUrut().filter((h) => kolomEkspor.has(h));
+    if (!kolom.length) { tampilHasil('error', 'Pilih minimal satu kolom untuk diekspor.'); return; }
+
+    const kel = kelompokKunci || $<HTMLSelectElement>('biKelompok').value;
+    const status = [...statusAktif].join(', ');
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const tgl = `${now.getDate()} ${BULAN[now.getMonth()]} ${now.getFullYear()}`;
+    const oleh = String(akun?.nama || '').toUpperCase();
+    const rahasia = `Dibuat ${tgl} · RAHASIA - berisi data pribadi. Diekspor oleh ${oleh} pada ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}.${pad(now.getMinutes())}. Jangan disebarkan.`;
+    const filterTeks = `Filter: Sub Kelas Usia Nikah · Kelompok: ${kel || 'Semua'} · Status: ${status || '-'}`;
+
+    const nilaiSel = (b: Baris, h: string, no: number): Sel => {
+      if (h === KOLOM_ID) {
+        const u = userById(b.matchId);
+        return { v: u ? u.ID_User : '', s: GAYA.teks };
+      }
+      if (norm(h) === 'no') return { v: no, s: GAYA.angka };
+      const v = b.data[h] ?? '';
+      if (KOLOM_ANGKA.has(h.toLowerCase()) && v !== '' && !isNaN(Number(v))) {
+        const n = Number(v);
+        return { v: n, s: Number.isInteger(n) ? GAYA.angka : GAYA.desimal };
+      }
+      return { v, s: GAYA.teks };
+    };
+
+    const sheet1: (Sel[] | null)[] = [
+      [{ v: 'BUKU INDUK MUDA MUDI — USIA NIKAH', s: GAYA.judul }],
+      [{ v: filterTeks, s: GAYA.catatan }],
+      [{ v: rahasia, s: GAYA.catatan }],
+      [{ v: 'Tombol panah di judul kolom = filter Excel. Baris TOTAL di bawah tabel hanya menghitung baris yang tampil.', s: GAYA.catatan }],
+      kolom.map((h) => ({ v: h, s: GAYA.header })),
+      ...rows.map((b, i) => kolom.map((h) => nilaiSel(b, h, i + 1))),
+    ];
+    const awal = 6;
+    const akhir = awal + rows.length - 1;
+    const col = (h: string) => namaKolom(kolom.indexOf(h));
+    const total: Sel[] = kolom.map(() => ({ s: GAYA.total }));
+    const iNama = kolom.indexOf(peta.nama);
+    if (iNama >= 0) total[iNama] = { s: GAYA.total, f: `"TOTAL: "&SUBTOTAL(103,${col(peta.nama)}${awal}:${col(peta.nama)}${akhir})&" anggota tampil"` };
+    const iLp = kolom.indexOf(peta.lp);
+    if (iLp >= 0) {
+      const c = col(peta.lp);
+      const rng = `${c}${awal}:${c}${akhir}`;
+      const vis = `SUBTOTAL(103,OFFSET(${c}${awal},ROW(${rng})-ROW(${c}${awal}),0))`;
+      total[iLp] = { s: GAYA.total, f: `"L "&SUMPRODUCT(${vis},--(${rng}="L"))&" · P "&SUMPRODUCT(${vis},--(${rng}="P"))` };
+    }
+    kolom.forEach((h, i) => {
+      const k = h.toLowerCase();
+      const c = col(h);
+      if (k === 'umur' || k === '% hadir 3 bln') total[i] = { s: GAYA.total, f: `IFERROR(ROUND(SUBTOTAL(101,${c}${awal}:${c}${akhir}),1),"")` };
+      if (k === 'hadir 3 bln' || k === 'tercatat 3 bln') total[i] = { s: GAYA.total, f: `SUBTOTAL(109,${c}${awal}:${c}${akhir})` };
+    });
+    sheet1.push(null, total);
+
+    // Ringkasan per kelompok
+    const iDesa = headers.find((h) => norm(h) === 'desa');
+    const grup = new Map<string, { desa: string; kel: string; L: number; P: number }>();
+    let L = 0, P = 0;
+    rows.forEach((b) => {
+      const g = genderDb(nilai(b, 'lp'));
+      const k = nilai(b, 'kelompok') || '-';
+      const d = iDesa ? b.data[iDesa] || '-' : '';
+      const key = d + '|' + k;
+      if (!grup.has(key)) grup.set(key, { desa: d, kel: k, L: 0, P: 0 });
+      const x = grup.get(key)!;
+      if (g === 'Laki-laki') { x.L++; L++; } else if (g === 'Perempuan') { x.P++; P++; }
+    });
+    const pakaiDesa = !!iDesa;
+    const judulTabel = pakaiDesa ? ['Desa', 'Kelompok', 'L', 'P', 'Jumlah'] : ['Kelompok', 'L', 'P', 'Jumlah'];
+    const sheet2: (Sel[] | null)[] = [
+      [{ v: 'RINGKASAN DATA MUDA MUDI — USIA NIKAH', s: GAYA.judul }],
+      [{ v: filterTeks, s: GAYA.teks }],
+      [{ v: rahasia, s: GAYA.catatan }],
+      null,
+      [{ v: 'Jumlah anggota', s: GAYA.teks }, { v: rows.length, s: GAYA.angka }],
+      [{ v: 'Laki-laki', s: GAYA.teks }, { v: L, s: GAYA.angka }],
+      [{ v: 'Perempuan', s: GAYA.teks }, { v: P, s: GAYA.angka }],
+      null,
+      judulTabel.map((v) => ({ v, s: GAYA.header })),
+      ...[...grup.values()]
+        .sort((a, b) => (a.desa + a.kel).localeCompare(b.desa + b.kel))
+        .map((x) => [
+          ...(pakaiDesa ? [{ v: x.desa, s: GAYA.teks }] : []),
+          { v: x.kel, s: GAYA.teks },
+          { v: x.L, s: GAYA.angka },
+          { v: x.P, s: GAYA.angka },
+          { v: x.L + x.P, s: GAYA.angka },
+        ]),
+      [
+        ...(pakaiDesa ? [{ v: 'TOTAL', s: GAYA.total }, { s: GAYA.total }] : [{ v: 'TOTAL', s: GAYA.total }]),
+        { v: L, s: GAYA.total },
+        { v: P, s: GAYA.total },
+        { v: L + P, s: GAYA.total },
+      ],
+    ];
+
+    const spec: SheetSpec[] = [
+      {
+        name: 'Data Muda Mudi',
+        rows: sheet1,
+        widths: kolom.map((h) => LEBAR[h] || 14),
+        freeze: { x: Math.min(kolom.length, Math.max(1, kolom.indexOf(peta.nama) + 1)), y: 5 },
+        filter: `A5:${namaKolom(kolom.length - 1)}${akhir}`,
+        heights: { 4: 30 },
+      },
+      { name: 'Ringkasan', rows: sheet2, widths: pakaiDesa ? [28, 22, 8, 8, 10] : [28, 8, 8, 10] },
+    ];
+    const isi = tulisXlsx(spec);
+    const blob = new Blob([isi], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const nmFile = `Buku_Induk_Usia_Nikah_${(kel || 'Semua').replace(/[^A-Za-z0-9]+/g, '_')}_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.xlsx`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nmFile;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    tampilHasil('success', `📥 ${esc(nmFile)} berhasil dibuat (${rows.length} anggota, ${kolom.length} kolom).`);
+  }
+
+  // ---------- Event ----------
+  function init() {
+    if (!boleh) {
+      $('biTanpaAkses').classList.remove('hidden');
+      return;
+    }
+    $('biApp').classList.remove('hidden');
+    if (kelompokKunci) {
+      const k = $('biKunciKelompok');
+      k.textContent = `Kelompok ${kelompokKunci}`;
+      k.classList.remove('hidden');
+    }
+    muatUsers();
+
+    const input = $<HTMLInputElement>('biFile');
+    input.addEventListener('change', () => { if (input.files?.[0]) bacaFile(input.files[0]); });
+    const drop = $('biDrop');
+    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('border-indigo-500'); }));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('border-indigo-500'); }));
+    drop.addEventListener('drop', (e) => {
+      const f = (e as DragEvent).dataTransfer?.files?.[0];
+      if (f) bacaFile(f);
+    });
+
+    $('biKelompok').addEventListener('change', () => { renderFilter(); render(); });
+    $('biCari').addEventListener('input', render);
+    $('biStatusChips').addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-status]');
+      if (!btn) return;
+      const s = btn.dataset.status!;
+      if (statusAktif.has(s)) statusAktif.delete(s); else statusAktif.add(s);
+      renderFilter();
+      render();
+    });
+    $('biPetaIsi').addEventListener('change', (e) => {
+      const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('[data-peta]');
+      if (!sel) return;
+      peta[sel.dataset.peta as PetaKey] = sel.value;
+      bangunBaris();
+      renderPeta();
+      renderKolomChips();
+    });
+    $('biTabel').addEventListener('change', (e) => {
+      const cb = (e.target as HTMLElement).closest<HTMLInputElement>('[data-pilih]');
+      if (!cb) return;
+      const b = semuaBaris[Number(cb.dataset.pilih)];
+      if (b) b.pilih = cb.checked;
+      render();
+    });
+    $('biTabel').addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-edit]');
+      if (btn) bukaEdit(Number(btn.dataset.edit));
+    });
+    $('biPilihSemua').addEventListener('change', (e) => {
+      const on = (e.target as HTMLInputElement).checked;
+      barisTampil().forEach((b) => (b.pilih = on));
+      render();
+    });
+    document.querySelectorAll<HTMLElement>('[data-centang]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const on = btn.dataset.centang === '1';
+        barisTampil().forEach((b) => (b.pilih = on));
+        render();
+      })
+    );
+    $('biKolomChips').addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-kolom]');
+      if (!btn) return;
+      const h = btn.dataset.kolom!;
+      if (kolomEkspor.has(h)) kolomEkspor.delete(h); else kolomEkspor.add(h);
+      renderKolomChips();
+    });
+    $('biKolomSemua').addEventListener('click', () => { kolomEkspor = new Set(kolomUrut()); renderKolomChips(); });
+    $('biKolomInti').addEventListener('click', () => {
+      kolomEkspor = new Set(kolomUrut().filter((h) => KOLOM_INTI.includes(h) || h === peta.nama || h === peta.lp || h === peta.kelompok || h === peta.status));
+      renderKolomChips();
+    });
+    $('biBtnEkspor').addEventListener('click', ekspor);
+  }
+
+  init();
+</script>
