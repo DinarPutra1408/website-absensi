@@ -1,0 +1,167 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+
+const API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+const nama = Astro.url.searchParams.get('nama') || '';
+
+// Hanya ID, nama, dan kelompok yang dikirim ke browser
+let anggota: { id: string; nama: string; kelompok: string }[] = [];
+let gagalMuat = false;
+try {
+  const res = await fetch(API_URL, { redirect: 'follow' });
+  const data = await res.json();
+  anggota = (data.users ?? [])
+    .filter((u: any) => u.ID_User && String(u.Role).trim() !== 'Admin')
+    .map((u: any) => ({ id: String(u.ID_User).trim(), nama: String(u.Nama ?? '').trim(), kelompok: String(u.Kelompok ?? '').trim() }))
+    .sort((a: { nama: string }, b: { nama: string }) => a.nama.localeCompare(b.nama, 'id'));
+} catch {
+  gagalMuat = true;
+}
+const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].sort();
+---
+
+<AppLayout
+  title="Kirim Notifikasi · MM Tandes Barat"
+  role="notif"
+  nama={nama}
+  heading="Kirim Notifikasi"
+  subheading="Kirim pesan manual ke HP anggota, misalnya pengumuman mendadak atau kalau pengingat otomatis bermasalah."
+>
+  <Fragment slot="hero-actions">
+    <button type="button" class="btn btn-secondary" onclick="history.back()">← Kembali</button>
+  </Fragment>
+
+  <section id="knTanpaAkses" class="card hidden">
+    <div class="empty-state">
+      <div class="text-3xl">🔒</div>
+      <p class="font-semibold text-slate-600 dark:text-slate-300">Halaman ini khusus Admin, Ketua Umum, Wakil Ketua, dan Sekretaris.</p>
+      <a href="/" class="btn btn-primary mt-2">Ke halaman login</a>
+    </div>
+  </section>
+
+  <form id="knForm" class="card hidden">
+    <div class="card-body space-y-4">
+      {gagalMuat && <div class="alert alert-error">Daftar anggota gagal dimuat. Refresh halaman ini.</div>}
+
+      <div>
+        <label class="label" for="knJudul">Judul</label>
+        <input id="knJudul" class="input" maxlength="80" required placeholder="Contoh: Pengajian dimajukan" />
+      </div>
+      <div>
+        <label class="label" for="knIsi">Isi pesan</label>
+        <textarea id="knIsi" class="input" rows="4" maxlength="300" required placeholder="Contoh: Malam ini mulai jam 19.00 di Masjid ya."></textarea>
+      </div>
+
+      <fieldset>
+        <legend class="label">Kirim ke</legend>
+        <div class="flex flex-wrap gap-4 text-sm">
+          <label class="flex items-center gap-2"><input type="radio" name="knTujuan" value="semua" checked /> Semua anggota (umum)</label>
+          <label class="flex items-center gap-2"><input type="radio" name="knTujuan" value="pilih" /> Orang tertentu</label>
+        </div>
+      </fieldset>
+
+      <div id="knPilih" class="hidden space-y-3">
+        <input id="knCari" type="search" class="input" placeholder="Cari nama…" aria-label="Cari nama" />
+        <div class="flex flex-wrap gap-2">
+          {kelompok.map((k) => <button type="button" class="btn btn-secondary btn-sm" data-kelompok={k}>+ {k}</button>)}
+          <button type="button" id="knKosongkan" class="btn btn-ghost btn-sm">Kosongkan</button>
+        </div>
+        <div id="knDaftar" class="max-h-72 overflow-y-auto rounded-xl border border-slate-200 p-1.5 dark:border-slate-800">
+          {anggota.map((a) => (
+            <label class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" data-baris data-nama={a.nama.toLowerCase()} data-k={a.kelompok}>
+              <input type="checkbox" value={a.id} />
+              <span class="min-w-0 flex-1 truncate">{a.nama}</span>
+              <span class="shrink-0 text-xs text-slate-400">{a.kelompok}</span>
+            </label>
+          ))}
+        </div>
+        <p id="knJumlah" class="text-xs text-slate-500 dark:text-slate-400">0 orang dipilih</p>
+      </div>
+
+      <div>
+        <label class="label" for="knPass">Password akunmu</label>
+        <input id="knPass" type="password" class="input" autocomplete="current-password" required />
+        <p class="form-hint">Diminta supaya cuma pengurus yang bisa mengirim.</p>
+      </div>
+
+      <div id="knHasil" class="alert hidden" aria-live="polite"></div>
+      <button id="knKirim" type="submit" class="btn btn-primary btn-block">📨 Kirim Notifikasi</button>
+      <p class="form-hint">Yang menerima hanya anggota yang sudah menekan "Aktifkan" pengingat di HP/laptopnya.</p>
+    </div>
+  </form>
+</AppLayout>
+
+<script>
+  const BOLEH = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Sekretaris'];
+  let akun: { id?: string; role?: string } | null = null;
+  try {
+    akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
+  } catch {
+    akun = null;
+  }
+  const boleh = !!akun?.id && String(akun.role || '').split(',').some((r) => BOLEH.includes(r.trim()));
+  document.getElementById(boleh ? 'knForm' : 'knTanpaAkses')!.classList.remove('hidden');
+
+  const form = document.getElementById('knForm') as HTMLFormElement;
+  const nilai = (id: string) => (document.getElementById(id) as HTMLInputElement).value.trim();
+  const hasil = document.getElementById('knHasil')!;
+  const tombol = document.getElementById('knKirim') as HTMLButtonElement;
+  const baris = [...document.querySelectorAll<HTMLElement>('[data-baris]')];
+  const kotak = (b: HTMLElement) => b.querySelector('input')!;
+  const terpilih = () => baris.filter((b) => kotak(b).checked).map((b) => kotak(b).value);
+  const semua = () => form.querySelector<HTMLInputElement>('input[name="knTujuan"]:checked')!.value === 'semua';
+  const hitung = () => (document.getElementById('knJumlah')!.textContent = `${terpilih().length} orang dipilih`);
+
+  form.addEventListener('change', () => {
+    document.getElementById('knPilih')!.classList.toggle('hidden', semua());
+    hitung();
+  });
+  document.getElementById('knCari')!.addEventListener('input', (e) => {
+    const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
+    baris.forEach((b) => b.classList.toggle('hidden', !b.dataset.nama!.includes(q)));
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-kelompok]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      baris.filter((b) => b.dataset.k === btn.dataset.kelompok).forEach((b) => (kotak(b).checked = true));
+      hitung();
+    }),
+  );
+  document.getElementById('knKosongkan')!.addEventListener('click', () => {
+    baris.forEach((b) => (kotak(b).checked = false));
+    hitung();
+  });
+
+  function tampilHasil(ok: boolean, teks: string) {
+    hasil.textContent = teks;
+    hasil.classList.remove('hidden', 'alert-error', 'alert-success');
+    hasil.classList.add(ok ? 'alert-success' : 'alert-error');
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const keSemua = semua();
+    const tujuan = keSemua ? [] : terpilih();
+    if (!keSemua && !tujuan.length) return tampilHasil(false, 'Pilih minimal 1 penerima.');
+    const sasaran = keSemua ? 'SEMUA anggota' : `${tujuan.length} orang`;
+    if (!confirm(`Kirim notifikasi "${nilai('knJudul')}" ke ${sasaran}?`)) return;
+
+    tombol.disabled = true;
+    hasil.classList.add('hidden');
+    try {
+      const res = await fetch('/api/notif/kirim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: akun!.id, password: nilai('knPass'), judul: nilai('knJudul'), isi: nilai('knIsi'), semua: keSemua, tujuan }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) return tampilHasil(false, data.pesan || 'Gagal mengirim.');
+      tampilHasil(true, `Terkirim ke ${sasaran}.`);
+      (document.getElementById('knJudul') as HTMLInputElement).value = '';
+      (document.getElementById('knIsi') as HTMLTextAreaElement).value = '';
+    } catch {
+      tampilHasil(false, 'Gagal mengirim. Periksa koneksi internet.');
+    } finally {
+      tombol.disabled = false;
+    }
+  });
+</script>

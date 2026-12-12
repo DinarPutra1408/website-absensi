@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import NotifPengingat from '../components/NotifPengingat.astro';
 
-export type Role = 'admin' | 'ketua' | 'sekretaris' | 'bendahara' | 'user' | 'pengurus';
+export type Role = 'admin' | 'ketua' | 'sekretaris' | 'bendahara' | 'user' | 'pengurus' | 'notif';
 
 interface Props {
   title: string;
@@ -36,6 +36,7 @@ const ROLES: Record<Role, { label: string; panel: string; badge: string; dot: st
   sekretaris: { label: 'Sekretaris', panel: 'Panel Sekretaris', badge: 'badge-violet',  dot: 'bg-violet-500',  avatar: 'from-violet-500 to-indigo-500' },
   bendahara:  { label: 'Bendahara',  panel: 'Panel Bendahara',  badge: 'badge-emerald', dot: 'bg-emerald-500', avatar: 'from-emerald-500 to-teal-500' },
   user:       { label: 'Anggota',    panel: 'Kartu Anggota',    badge: 'badge-indigo',  dot: 'bg-indigo-500',  avatar: 'from-indigo-500 to-violet-500' },
+  notif:      { label: 'Pengurus',   panel: 'Kirim Notifikasi', badge: 'badge-violet', dot: 'bg-violet-500', avatar: 'from-violet-500 to-indigo-500' },
   pengurus:   { label: 'Pengurus',   panel: 'Buku Induk',       badge: 'badge-amber',   dot: 'bg-amber-500',   avatar: 'from-amber-500 to-orange-500' },
 };
 
@@ -224,12 +225,13 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           admin: { page: 'admin', label: 'Panel Admin', url: '/admin/dashboard?nama=' + nama },
           sekretaris: { page: 'sekretaris', label: 'Panel Sekretaris', url: '/sekretaris/dashboard?nama=' + nama },
           bendahara: { page: 'bendahara', label: 'Panel Bendahara', url: '/bendahara/dashboard?nama=' + nama },
+          notif: { page: 'notif', label: 'Kirim Notifikasi', url: '/kirim-notif?nama=' + nama },
           bukuInduk: { page: 'pengurus', label: 'Buku Induk (Excel)', url: '/buku-induk?nama=' + nama }
         };
 
         var tujuan;
         if (isInti) {
-          tujuan = [absensi, PANEL.admin, PANEL.sekretaris, PANEL.bendahara].concat(KELOMPOK.map(ketuaPanel), [PANEL.bukuInduk]);
+          tujuan = [absensi, PANEL.admin, PANEL.sekretaris, PANEL.bendahara].concat(KELOMPOK.map(ketuaPanel), [PANEL.bukuInduk, PANEL.notif]);
         } else {
           tujuan = [absensi];
           if (punya('Ketua')) {
@@ -237,7 +239,7 @@ const hasHeroActions = Astro.slots.has('hero-actions');
             pk.label = 'Panel Ketua';
             tujuan.push(pk);
           }
-          if (punya('Sekretaris')) tujuan.push(PANEL.sekretaris);
+          if (punya('Sekretaris')) tujuan.push(PANEL.sekretaris, PANEL.notif);
           if (punya('Bendahara')) tujuan.push(PANEL.bendahara);
           if (punya('Ketua')) tujuan.push(PANEL.bukuInduk);
           if (tujuan.length === 1) return;

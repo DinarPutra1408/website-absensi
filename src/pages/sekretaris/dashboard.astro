@@ -13,6 +13,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
   subheading="Kelola jadwal kegiatan, kirim pengumuman, dan catat laporan pelaksanaan."
 >
   <Fragment slot="hero-actions">
+    <a href="/kirim-notif" class="btn btn-secondary">📨 Kirim Notifikasi</a>
     <button id="btnTambah" type="button" class="btn btn-primary">+ Tambah Kegiatan</button>
   </Fragment>
 
