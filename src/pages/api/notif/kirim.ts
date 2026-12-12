@@ -31,7 +31,7 @@ export const POST: APIRoute = async ({ request }) => {
   const userId = String(body.userId ?? '').trim();
   const password = String(body.password ?? '').trim();
   const judul = String(body.judul ?? '').trim().slice(0, 80);
-  const isi = String(body.isi ?? '').trim().slice(0, 300);
+  const isi = String(body.isi ?? '').trim().slice(0, 500);
   const semua = body.semua === true;
   const tujuan = Array.isArray(body.tujuan) ? [...new Set(body.tujuan.map(String))].filter((id) => POLA_ID.test(id)).slice(0, 500) : [];
 

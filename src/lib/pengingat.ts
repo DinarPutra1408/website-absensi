@@ -84,6 +84,11 @@ export function waktuMulai(k: Kegiatan): number | null {
   return Number.isNaN(hasil) ? null : hasil;
 }
 
+/** Mis. "Sabtu, 12 Des 2026 · 19.30 WIB" */
+export function labelWaktu(ms: number): string {
+  return `${tanggalWib(ms)} · ${jamWib(ms)} WIB`;
+}
+
 /** Agenda umum -> topik "semua"; agenda khusus -> topik tiap user yang dipilih Sekretaris */
 export function topikKegiatan(k: Kegiatan): string[] {
   let daftar: string[] = [];
@@ -97,7 +102,7 @@ export function topikKegiatan(k: Kegiatan): string[] {
   return [...new Set(daftar.map(topikUser))];
 }
 
-function aktif(k: Kegiatan): boolean {
+export function aktif(k: Kegiatan): boolean {
   if (/selesai|batal/i.test(String(k.Status ?? ''))) return false;
   return !String(k.Status_Pelaksanaan ?? '').trim();
 }

@@ -1,11 +1,13 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
+import { aktif, labelWaktu, waktuMulai, type Kegiatan } from '../lib/pengingat';
 
 const API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 const nama = Astro.url.searchParams.get('nama') || '';
 
 // Hanya ID, nama, dan kelompok yang dikirim ke browser
 let anggota: { id: string; nama: string; kelompok: string }[] = [];
+let agenda: { id: string; label: string; judul: string; isi: string; tujuan: string; lewat: boolean }[] = [];
 let gagalMuat = false;
 try {
   const res = await fetch(API_URL, { redirect: 'follow' });
@@ -14,6 +16,32 @@ try {
     .filter((u: any) => u.ID_User && String(u.Role).trim() !== 'Admin')
     .map((u: any) => ({ id: String(u.ID_User).trim(), nama: String(u.Nama ?? '').trim(), kelompok: String(u.Kelompok ?? '').trim() }))
     .sort((a: { nama: string }, b: { nama: string }) => a.nama.localeCompare(b.nama, 'id'));
+
+  // Semua agenda dari Sekretaris: yang akan datang (terdekat di atas) lalu yang sudah lewat (terbaru di atas)
+  agenda = ((data.jadwalKegiatan?.data ?? []) as Kegiatan[])
+    .map((k) => ({ k, mulai: waktuMulai(k) }))
+    .filter((x): x is { k: Kegiatan; mulai: number } => x.mulai !== null)
+    .map(({ k, mulai }) => ({ k, mulai, lewat: !aktif(k) || mulai <= Date.now() }))
+    .sort((a, b) => Number(a.lewat) - Number(b.lewat) || (a.lewat ? b.mulai - a.mulai : a.mulai - b.mulai))
+    .map(({ k, mulai, lewat }) => {
+      const nm = String(k.Judul_Besar ?? '').trim() || 'Kegiatan';
+      const tempat = String(k.Tempat ?? '').trim();
+      let dipilih: string[] = [];
+      try {
+        const v = JSON.parse(String(k.Assigned_Users || '[]'));
+        if (Array.isArray(v) && !v.includes('ALL')) dipilih = v.map(String);
+      } catch {
+        dipilih = [];
+      }
+      return {
+        id: String(k.ID ?? ''),
+        label: `${nm} — ${labelWaktu(mulai)}`,
+        judul: (lewat ? `📋 ${nm}` : `🔔 Pengingat: ${nm}`).slice(0, 80),
+        isi: `${labelWaktu(mulai)}${tempat ? ` · ${tempat}` : ''}.${lewat ? '' : ' Jangan lupa hadir ya!'}`,
+        lewat,
+        tujuan: dipilih.join(','),
+      };
+    });
 } catch {
   gagalMuat = true;
 }
@@ -44,12 +72,31 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
       {gagalMuat && <div class="alert alert-error">Daftar anggota gagal dimuat. Refresh halaman ini.</div>}
 
       <div>
+        <label class="label" for="knAgenda">Ingatkan agenda (opsional)</label>
+        <select id="knAgenda" class="input">
+          <option value="">✏️ Tulis pesan sendiri</option>
+          {[false, true].map((lewat) => agenda.some((g) => g.lewat === lewat) && (
+            <optgroup label={lewat ? 'Sudah lewat' : 'Akan datang'}>
+              {agenda.filter((g) => g.lewat === lewat).map((g) => <option value={g.id} data-judul={g.judul} data-isi={g.isi} data-tujuan={g.tujuan}>{g.label}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <p class="form-hint">
+          {agenda.length ? 'Diambil dari jadwal Sekretaris. Judul, isi, dan penerima terisi otomatis.' : 'Belum ada agenda di jadwal. Tambahkan di Panel Sekretaris, atau tulis pesan sendiri.'}
+        </p>
+      </div>
+      <div>
         <label class="label" for="knJudul">Judul</label>
         <input id="knJudul" class="input" maxlength="80" required placeholder="Contoh: Pengajian dimajukan" />
       </div>
       <div>
         <label class="label" for="knIsi">Isi pesan</label>
-        <textarea id="knIsi" class="input" rows="4" maxlength="300" required placeholder="Contoh: Malam ini mulai jam 19.00 di Masjid ya."></textarea>
+        <textarea id="knIsi" class="input" rows="3" maxlength="300" required placeholder="Contoh: Malam ini mulai jam 19.00 di Masjid ya."></textarea>
+      </div>
+
+      <div>
+        <label class="label" for="knTambahan">Pesan tambahan (opsional)</label>
+        <textarea id="knTambahan" class="input" rows="2" maxlength="150" placeholder="Contoh: Bawa uang infaq ya."></textarea>
       </div>
 
       <fieldset>
@@ -112,6 +159,18 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
   const semua = () => form.querySelector<HTMLInputElement>('input[name="knTujuan"]:checked')!.value === 'semua';
   const hitung = () => (document.getElementById('knJumlah')!.textContent = `${terpilih().length} orang dipilih`);
 
+  // Pilih agenda -> isi judul, pesan, dan penerima (khusus: hanya orang yang dipilih Sekretaris)
+  document.getElementById('knAgenda')!.addEventListener('change', (e) => {
+    const opsi = (e.target as HTMLSelectElement).selectedOptions[0];
+    const judul = document.getElementById('knJudul') as HTMLInputElement;
+    const isi = document.getElementById('knIsi') as HTMLTextAreaElement;
+    const ids = (opsi.dataset.tujuan || '').split(',').filter(Boolean);
+    judul.value = opsi.dataset.judul || '';
+    isi.value = opsi.dataset.isi || '';
+    baris.forEach((b) => (kotak(b).checked = ids.includes(kotak(b).value)));
+    form.querySelector<HTMLInputElement>(`input[name="knTujuan"][value="${ids.length ? 'pilih' : 'semua'}"]`)!.checked = true;
+  });
+
   form.addEventListener('change', () => {
     document.getElementById('knPilih')!.classList.toggle('hidden', semua());
     hitung();
@@ -151,13 +210,15 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
       const res = await fetch('/api/notif/kirim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: akun!.id, password: nilai('knPass'), judul: nilai('knJudul'), isi: nilai('knIsi'), semua: keSemua, tujuan }),
+        body: JSON.stringify({ userId: akun!.id, password: nilai('knPass'), judul: nilai('knJudul'), isi: [nilai('knIsi'), nilai('knTambahan')].filter(Boolean).join('\n'), semua: keSemua, tujuan }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) return tampilHasil(false, data.pesan || 'Gagal mengirim.');
       tampilHasil(true, `Terkirim ke ${sasaran}.`);
       (document.getElementById('knJudul') as HTMLInputElement).value = '';
       (document.getElementById('knIsi') as HTMLTextAreaElement).value = '';
+      (document.getElementById('knAgenda') as HTMLSelectElement).value = '';
+      (document.getElementById('knTambahan') as HTMLTextAreaElement).value = '';
     } catch {
       tampilHasil(false, 'Gagal mengirim. Periksa koneksi internet.');
     } finally {
