@@ -125,10 +125,10 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
         <p id="knJumlah" class="text-xs text-slate-500 dark:text-slate-400">0 orang dipilih</p>
       </div>
 
-      <div>
+      <div id="knKotakPass">
         <label class="label" for="knPass">Password akunmu</label>
-        <input id="knPass" type="password" class="input" autocomplete="current-password" required />
-        <p class="form-hint">Diminta supaya cuma pengurus yang bisa mengirim.</p>
+        <input id="knPass" type="password" class="input" autocomplete="current-password" />
+        <p class="form-hint">Cukup sekali di perangkat ini, supaya cuma pengurus yang bisa mengirim.</p>
       </div>
 
       <div id="knHasil" class="alert hidden" aria-live="polite"></div>
@@ -190,6 +190,24 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
     hitung();
   });
 
+  // Tiket dari halaman login: kalau ada, kolom password tidak perlu ditampilkan
+  const KUNCI_TIKET = 'mm_tiket_notif';
+  function tiket(): string {
+    try {
+      const t = JSON.parse(sessionStorage.getItem(KUNCI_TIKET) || localStorage.getItem(KUNCI_TIKET) || 'null');
+      return t && t.id === akun?.id ? String(t.tiket) : '';
+    } catch {
+      return '';
+    }
+  }
+  function simpanTiket(t: string) {
+    const data = JSON.stringify({ id: akun!.id, tiket: t });
+    sessionStorage.setItem(KUNCI_TIKET, data);
+    if (localStorage.getItem('mm_login_data')) localStorage.setItem(KUNCI_TIKET, data);
+  }
+  const aturKotakPass = () => document.getElementById('knKotakPass')!.classList.toggle('hidden', !!tiket());
+  aturKotakPass();
+
   function tampilHasil(ok: boolean, teks: string) {
     hasil.textContent = teks;
     hasil.classList.remove('hidden', 'alert-error', 'alert-success');
@@ -202,6 +220,8 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
     const tujuan = keSemua ? [] : terpilih();
     if (!keSemua && !tujuan.length) return tampilHasil(false, 'Pilih minimal 1 penerima.');
     const sasaran = keSemua ? 'SEMUA anggota' : `${tujuan.length} orang`;
+    const pass = nilai('knPass');
+    if (!pass && !tiket()) return tampilHasil(false, 'Masukkan password akunmu.');
     if (!confirm(`Kirim notifikasi "${nilai('knJudul')}" ke ${sasaran}?`)) return;
 
     tombol.disabled = true;
@@ -210,11 +230,22 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
       const res = await fetch('/api/notif/kirim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: akun!.id, password: nilai('knPass'), judul: nilai('knJudul'), isi: [nilai('knIsi'), nilai('knTambahan')].filter(Boolean).join('\n'), semua: keSemua, tujuan }),
+        body: JSON.stringify({ userId: akun!.id, password: pass, tiket: pass ? '' : tiket(), judul: nilai('knJudul'), isi: [nilai('knIsi'), nilai('knTambahan')].filter(Boolean).join('\n'), semua: keSemua, tujuan }),
       });
       const data = await res.json().catch(() => ({}));
+      if (data.butuhPassword) {
+        sessionStorage.removeItem(KUNCI_TIKET);
+        localStorage.removeItem(KUNCI_TIKET);
+        (document.getElementById('knPass') as HTMLInputElement).value = '';
+        aturKotakPass();
+      }
       if (!res.ok || !data.ok) return tampilHasil(false, data.pesan || 'Gagal mengirim.');
       tampilHasil(true, `Terkirim ke ${sasaran}.`);
+      if (data.tiket) {
+        simpanTiket(data.tiket);
+        (document.getElementById('knPass') as HTMLInputElement).value = '';
+        aturKotakPass();
+      }
       (document.getElementById('knJudul') as HTMLInputElement).value = '';
       (document.getElementById('knIsi') as HTMLTextAreaElement).value = '';
       (document.getElementById('knAgenda') as HTMLSelectElement).value = '';

@@ -311,6 +311,8 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         btn.addEventListener('click', function () {
           if (!confirm('Keluar dari akun ini? Kamu perlu login lagi untuk masuk.')) return;
           window.mmLepasNotif();
+          localStorage.removeItem('mm_tiket_notif');
+          sessionStorage.removeItem('mm_tiket_notif');
           localStorage.removeItem('mm_login_data');
           sessionStorage.removeItem('mm_login_data');
           window.location.href = '/';

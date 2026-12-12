@@ -276,6 +276,8 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
             const userId = matchedUser.ID_User || matchedUser.id_user || "";
             const userKelompok = matchedUser.Kelompok || matchedUser.NamaKelompok || matchedUser.Nama_Kelompok || matchedUser.kelompok || "";
 
+            mintaTiketNotif(userId, userRole, password, rememberMe);
+
             showCardModal({
               id: userId,
               nama: userNama,
@@ -296,6 +298,25 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
           if (submitBtn) submitBtn.disabled = false;
         }
       });
+    }
+
+    // Pengurus yang boleh kirim notifikasi dapat "tiket" saat login, supaya tidak ketik password lagi
+    function mintaTiketNotif(id, role, password, ingat) {
+      localStorage.removeItem('mm_tiket_notif');
+      sessionStorage.removeItem('mm_tiket_notif');
+      const boleh = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Sekretaris'];
+      if (!daftarPeran(role).some(r => boleh.includes(r))) return;
+      fetch('/api/notif/kirim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hanyaTiket: true, userId: id, password }),
+        keepalive: true
+      }).then(r => r.json()).then(d => {
+        if (!d.tiket) return;
+        const data = JSON.stringify({ id, tiket: d.tiket });
+        sessionStorage.setItem('mm_tiket_notif', data);
+        if (ingat) localStorage.setItem('mm_tiket_notif', data);
+      }).catch(() => {});
     }
 
     // Peran bisa rangkap, dipisah koma di kolom Role, mis. "Ketua, Sekretaris"
@@ -384,6 +405,8 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
           if (window.mmLepasNotif) window.mmLepasNotif();
           localStorage.removeItem('mm_login_data');
           sessionStorage.removeItem('mm_login_data');
+          localStorage.removeItem('mm_tiket_notif');
+          sessionStorage.removeItem('mm_tiket_notif');
           window.location.reload();
         }
       };
