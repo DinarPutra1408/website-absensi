@@ -1,0 +1,699 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import { waktuMulai, labelWaktu, type Kegiatan } from '../lib/pengingat';
+
+const API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+const nama = Astro.url.searchParams.get('nama') || '';
+
+// Agenda dari Sekretaris, untuk mengisi proposal secara otomatis
+let agenda: { id: string; label: string; data: string }[] = [];
+try {
+  const res = await fetch(API_URL, { redirect: 'follow' });
+  const data = await res.json();
+  agenda = ((data.jadwalKegiatan?.data ?? []) as (Kegiatan & { Jam_Selesai?: string; Sesi_JSON?: string })[])
+    .map((k) => ({ k, mulai: waktuMulai(k) }))
+    .filter((x) => x.mulai !== null)
+    .sort((a, b) => b.mulai! - a.mulai!)
+    .map(({ k, mulai }) => {
+      let sesi: { waktu?: string; materi?: string; pengajar?: string }[] = [];
+      try {
+        const v = JSON.parse(String(k.Sesi_JSON || '[]'));
+        if (Array.isArray(v)) sesi = v;
+      } catch {
+        sesi = [];
+      }
+      const nm = String(k.Judul_Besar ?? '').trim() || 'Kegiatan';
+      return {
+        id: String(k.ID ?? ''),
+        label: `${nm} — ${labelWaktu(mulai!)}`,
+        data: JSON.stringify({
+          nama: nm,
+          tanggal: new Date(mulai! + 7 * 3600_000).toISOString().slice(0, 10),
+          tempat: String(k.Tempat ?? '').trim(),
+          waktu: [k.Jam_Mulai, k.Jam_Selesai].filter(Boolean).join(' – ') + ' WIB',
+          acara: sesi.map((s) => ({ waktu: s.waktu ?? '', acara: s.materi ?? '', pengisi: s.pengajar ?? '' })),
+        }),
+      };
+    });
+} catch {
+  agenda = [];
+}
+---
+
+<AppLayout
+  title="Proposal Kegiatan · MM Tandes Barat"
+  role="proposal"
+  nama={nama}
+  width="lg"
+  heading="Proposal Kegiatan"
+  subheading="Isi form di bawah, cek pratinjaunya, lalu cetak atau simpan sebagai PDF."
+>
+  <Fragment slot="hero-actions">
+    <button type="button" class="btn btn-secondary" onclick="history.back()">← Kembali</button>
+    <button type="button" id="prCetakAtas" class="btn btn-primary">🖨️ Cetak / Simpan PDF</button>
+  </Fragment>
+
+  <section id="prTanpaAkses" class="card hidden">
+    <div class="empty-state">
+      <div class="text-3xl">🔒</div>
+      <p class="font-semibold text-slate-600 dark:text-slate-300">Halaman ini khusus pengurus.</p>
+      <a href="/" class="btn btn-primary mt-2">Ke halaman login</a>
+    </div>
+  </section>
+
+  <div id="prApp" class="hidden space-y-4 sm:space-y-6">
+    <section class="card">
+      <div class="card-body space-y-3">
+        <div>
+          <label class="label" for="prDraf">Draf tersimpan (di perangkat ini)</label>
+          <select id="prDraf" class="input"></select>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="prBaru" class="btn btn-secondary btn-sm">+ Proposal baru</button>
+          <button type="button" id="prUnduh" class="btn btn-secondary btn-sm">⬇️ Kirim draf (unduh file)</button>
+          <label class="btn btn-secondary btn-sm cursor-pointer">⬆️ Buka file draf<input type="file" id="prBuka" accept=".json,application/json" class="sr-only" /></label>
+          <button type="button" id="prHapus" class="btn btn-danger-soft btn-sm">Hapus draf</button>
+        </div>
+        <p class="form-hint">Tersimpan otomatis saat diketik. Untuk dilanjutkan orang lain, unduh filenya lalu kirim lewat WA.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="section-title">Persetujuan online</h2>
+          <p class="section-desc">Disetujui kalau Ketua Umum dan Bendahara sudah setuju.</p>
+        </div>
+        <button type="button" id="prMuat" class="btn btn-ghost btn-sm">↻ Muat ulang</button>
+      </div>
+      <div class="card-body space-y-3">
+        <div id="prKotakPass" class="hidden">
+          <label class="label" for="prPass">Password akunmu (cukup sekali)</label>
+          <div class="flex gap-2"><input id="prPass" type="password" class="input" autocomplete="current-password" /><button type="button" id="prMasuk" class="btn btn-secondary">Masuk</button></div>
+        </div>
+        <button type="button" id="prAjukan" class="btn btn-primary btn-block">📤 Ajukan draf yang sedang dibuka</button>
+        <div id="prPesan" class="alert hidden" aria-live="polite"></div>
+        <div id="prDaftar" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <form id="prForm" class="space-y-4" autocomplete="off">
+      <details class="card" open>
+        <summary class="card-header cursor-pointer"><h2 class="section-title">1. Judul &amp; waktu</h2></summary>
+        <div class="card-body space-y-3">
+          <div>
+            <label class="label" for="f-agenda">Ambil dari agenda Sekretaris (opsional)</label>
+            <select id="f-agenda" class="input">
+              <option value="">— pilih agenda —</option>
+              {agenda.map((a) => <option value={a.id} data-isi={a.data}>{a.label}</option>)}
+            </select>
+          </div>
+          <div><label class="label" for="f-judul">Judul kegiatan (boleh beberapa baris)</label><textarea id="f-judul" data-f="judul" class="input" rows="2" placeholder={'PENGAJIAN MUDA-MUDI GABUNGAN\nDESA TANDES BARAT'}></textarea></div>
+          <div><label class="label" for="f-tema">Tema</label><input id="f-tema" data-f="tema" class="input" /></div>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div><label class="label" for="f-tanggal">Tanggal acara</label><input id="f-tanggal" data-f="tanggal" type="date" class="input" /></div>
+            <div><label class="label" for="f-waktu">Waktu</label><input id="f-waktu" data-f="waktu" class="input" placeholder="Isya di tempat" /></div>
+            <div><label class="label" for="f-tempat">Tempat</label><input id="f-tempat" data-f="tempat" class="input" placeholder="Masjid …" /></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary class="card-header cursor-pointer"><h2 class="section-title">2. Latar belakang, tujuan, bentuk kegiatan</h2></summary>
+        <div class="card-body space-y-3">
+          <div><label class="label" for="f-latar">Latar belakang (baris kosong = paragraf baru)</label><textarea id="f-latar" data-f="latar" class="input" rows="8"></textarea></div>
+          <div><label class="label" for="f-tujuan">Tujuan (satu baris satu poin)</label><textarea id="f-tujuan" data-f="tujuan" class="input" rows="4"></textarea></div>
+          <div><label class="label" for="f-bentuk">Bentuk kegiatan</label><textarea id="f-bentuk" data-f="bentuk" class="input" rows="3"></textarea></div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary class="card-header cursor-pointer"><h2 class="section-title">3. Peserta &amp; panitia</h2></summary>
+        <div class="card-body space-y-4">
+          <div><span class="label">Jumlah peserta</span><div data-tabel="peserta"></div></div>
+          <div><span class="label">Susunan panitia (lebih dari satu nama: tulis per baris)</span><div data-tabel="panitia"></div></div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary class="card-header cursor-pointer"><h2 class="section-title">4. Susunan acara</h2></summary>
+        <div class="card-body"><div data-tabel="acara"></div></div>
+      </details>
+
+      <details class="card">
+        <summary class="card-header cursor-pointer"><h2 class="section-title">5. Anggaran biaya</h2></summary>
+        <div class="card-body space-y-3">
+          <div data-tabel="anggaran"></div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div><label class="label" for="f-bagi">Dibagi oleh (satu baris satu pihak, kosongkan kalau tidak dibagi)</label><textarea id="f-bagi" data-f="bagi" class="input" rows="4" placeholder={'Jatah Daerah\nDesa Tandes Barat'}></textarea></div>
+            <div><label class="label" for="f-bulat">Pembulatan hasil bagi (ke atas)</label><select id="f-bulat" data-f="bulat" class="input"><option value="5000">Kelipatan Rp 5.000</option><option value="1000">Kelipatan Rp 1.000</option><option value="1">Tidak dibulatkan</option></select></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary class="card-header cursor-pointer"><h2 class="section-title">6. Bagian tambahan (teks atau tabel bebas)</h2></summary>
+        <div class="card-body space-y-3">
+          <div id="prTambahan" class="space-y-3"></div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-tambah="teks" class="btn btn-secondary btn-sm">+ Bagian teks</button>
+            <button type="button" data-tambah="tabel" class="btn btn-secondary btn-sm">+ Bagian tabel</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="card">
+        <summary class="card-header cursor-pointer"><h2 class="section-title">7. Penutup &amp; tanda tangan</h2></summary>
+        <div class="card-body space-y-4">
+          <div><label class="label" for="f-penutup">Kalimat penutup</label><textarea id="f-penutup" data-f="penutup" class="input" rows="4"></textarea></div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div><label class="label" for="f-kota">Kota</label><input id="f-kota" data-f="kota" class="input" /></div>
+            <div><label class="label" for="f-tglSurat">Tanggal surat</label><input id="f-tglSurat" data-f="tglSurat" type="date" class="input" /></div>
+          </div>
+          <div><span class="label">Mengetahui</span><div data-tabel="mengetahui"></div></div>
+          <div><span class="label">Menyetujui</span><div data-tabel="menyetujui"></div></div>
+        </div>
+      </details>
+    </form>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="section-title">Pratinjau</h2>
+        <button type="button" id="prCetakBawah" class="btn btn-primary btn-sm">🖨️ Cetak / Simpan PDF</button>
+      </div>
+      <div class="card-body">
+        <p class="form-hint mb-3">Di jendela cetak pilih <b>Save as PDF</b>, ukuran <b>A4</b>, dan matikan <b>Headers and footers</b>.</p>
+        <div class="overflow-x-auto rounded-xl bg-slate-200 p-2 sm:p-4 dark:bg-slate-800"><div id="prKertas" class="kertas"></div></div>
+      </div>
+    </section>
+  </div>
+</AppLayout>
+
+<style is:global>
+  .kertas { background: #fff; color: #000; margin: 0 auto; max-width: 21cm; min-width: 34rem; padding: 1.5cm; font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 1.45; }
+  .kertas h3 { font-weight: 700; margin: 14pt 0 4pt; display: flex; gap: 8pt; break-after: avoid; }
+  .kertas h3 span:first-child { min-width: 30pt; }
+  .kertas .isi { margin-left: 38pt; }
+  .kertas p { margin: 0; text-align: justify; }
+  .kertas .par { text-indent: 34pt; margin-bottom: 6pt; }
+  .kertas ol { padding-left: 18pt; }
+  .kertas ol.angka { list-style: decimal; }
+  .kertas ol.huruf { list-style: lower-alpha; }
+  .kertas table { border-collapse: collapse; width: 100%; }
+  .kertas table.kotak th, .kertas table.kotak td { border: 1px solid #000; padding: 1pt 6pt; text-align: center; vertical-align: middle; }
+  .kertas table.kotak td.kanan { text-align: right; white-space: nowrap; }
+  .kertas tr { break-inside: avoid; }
+  .kertas table.titik td { vertical-align: top; padding: 0 0 1pt; }
+  .kertas table.titik td:first-child { width: 150pt; }
+  .kertas table.titik td:nth-child(2) { width: 10pt; }
+  .kertas .sampul { min-height: 24cm; display: flex; flex-direction: column; align-items: center; text-align: center; font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif; font-size: 16pt; white-space: pre-line; break-after: page; }
+  .kertas .sampul svg { margin-top: auto; margin-bottom: auto; height: 15cm; width: 9cm; }
+  .kertas .arab { direction: rtl; text-align: center; font-family: 'Traditional Arabic', 'Amiri', 'Times New Roman', serif; font-size: 22pt; font-weight: 700; margin: 0 0 14pt; padding-top: 12pt; }
+  .kertas .blok-ttd { break-inside: avoid; }
+  .kertas .ttd { break-inside: avoid; text-align: center; margin-top: 22pt; }
+  .kertas .ttd-baris { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 12pt; }
+  .kertas .ttd-baris > div { flex: 1 1 28%; display: flex; flex-direction: column; justify-content: space-between; min-height: 100pt; }
+
+  #prCetak { display: none; }
+  @media print {
+    @page { size: A4; margin: 2cm 2.2cm; }
+    body.cetak-proposal { background: #fff !important; min-height: 0 !important; }
+    body.cetak-proposal > *:not(#prCetak) { display: none !important; }
+    body.cetak-proposal > #prCetak { display: block; }
+    #prCetak .kertas { max-width: none; min-width: 0; padding: 0; margin: 0; }
+  }
+</style>
+
+<script>
+  type Baris = Record<string, string>;
+  type Tambahan = { jenis: 'teks' | 'tabel'; judul: string; teks: string; kolom: string };
+  type Draf = { id: string; diubah: number; [k: string]: any };
+
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
+
+  const PENGURUS = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Ketua', 'Sekretaris', 'Bendahara'];
+  let akun: { role?: string } | null = null;
+  try {
+    akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
+  } catch {
+    akun = null;
+  }
+  const boleh = String(akun?.role || '').split(',').some((r) => PENGURUS.includes(r.trim()));
+  $(boleh ? '#prApp' : '#prTanpaAkses').classList.remove('hidden');
+
+  // ---------- Data draf ----------
+  const KUNCI = 'mm_proposal_draf';
+  const hariIni = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  const drafBaru = (): Draf => ({
+    id: 'P' + Date.now(),
+    diubah: Date.now(),
+    judul: '', tema: '', tanggal: '', waktu: '', tempat: '', latar: '', tujuan: '', bentuk: '',
+    peserta: [{ nama: '', jumlah: '' }],
+    panitia: ['Penanggung Jawab', 'Ketua', 'Wakil', 'Sekretaris', 'Bendahara', 'MC', 'Sie Acara', 'Konsumsi'].map((j) => ({ jabatan: j, nama: '' })),
+    acara: [{ waktu: '', acara: '', pengisi: '' }],
+    anggaran: [{ item: '', harga: '', jumlah: '', satuan: '' }],
+    bagi: '', bulat: '5000',
+    tambahan: [],
+    penutup: 'Demikian proposal ini kami ajukan, selanjutnya kami sangat mengharapkan bantuan amal sholih dari semua pihak untuk dapat melancarkan acara ini. Atas perhatian dan kerja sama Bapak/Ibu/Saudara(i), kami syukuri:',
+    kota: 'Surabaya', tglSurat: hariIni(),
+    mengetahui: [{ jabatan: 'Ketua Pelaksana', nama: '' }, { jabatan: 'Penanggung Jawab', nama: '' }],
+    menyetujui: [{ jabatan: 'Ketua Umum Muda-Mudi', nama: '' }, { jabatan: 'Bendahara', nama: '' }],
+  });
+
+  let semua: Draf[] = [];
+  try {
+    const v = JSON.parse(localStorage.getItem(KUNCI) || '[]');
+    if (Array.isArray(v)) semua = v;
+  } catch {
+    semua = [];
+  }
+  let d: Draf = semua.sort((a, b) => b.diubah - a.diubah)[0] || drafBaru();
+  if (!semua.length) semua = [d];
+
+  const namaDraf = (x: Draf) => String(x.judul || '').split('\n')[0].trim() || 'Proposal tanpa judul';
+  function isiPilihanDraf() {
+    const sel = $<HTMLSelectElement>('#prDraf');
+    sel.replaceChildren(...semua.map((x) => new Option(namaDraf(x), x.id, false, x.id === d.id)));
+  }
+  let jeda = 0;
+  function simpan() {
+    d.diubah = Date.now();
+    clearTimeout(jeda);
+    jeda = window.setTimeout(() => {
+      localStorage.setItem(KUNCI, JSON.stringify(semua));
+      isiPilihanDraf();
+    }, 300);
+    gambar();
+  }
+
+  // ---------- Editor tabel (tambah/hapus baris) ----------
+  const KOLOM: Record<string, { k: string; label: string; lebar: string; tipe?: string }[]> = {
+    peserta: [{ k: 'nama', label: 'Kelompok / desa', lebar: '3fr' }, { k: 'jumlah', label: 'Orang', lebar: '1fr', tipe: 'number' }],
+    panitia: [{ k: 'jabatan', label: 'Jabatan', lebar: '1fr' }, { k: 'nama', label: 'Nama', lebar: '2fr', tipe: 'area' }],
+    acara: [{ k: 'waktu', label: 'Waktu', lebar: '1fr' }, { k: 'acara', label: 'Acara', lebar: '1.5fr' }, { k: 'pengisi', label: 'Pengisi', lebar: '1.5fr' }],
+    anggaran: [{ k: 'item', label: 'Pengeluaran', lebar: '2.2fr' }, { k: 'harga', label: 'Biaya (Rp)', lebar: '1.3fr', tipe: 'number' }, { k: 'jumlah', label: 'Jml', lebar: '0.8fr', tipe: 'number' }, { k: 'satuan', label: 'Satuan', lebar: '0.9fr' }],
+    mengetahui: [{ k: 'jabatan', label: 'Jabatan', lebar: '1fr' }, { k: 'nama', label: 'Nama', lebar: '1fr' }],
+    menyetujui: [{ k: 'jabatan', label: 'Jabatan', lebar: '1fr' }, { k: 'nama', label: 'Nama', lebar: '1fr' }],
+  };
+
+  function tombol(teks: string, kelas: string, klik: () => void) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = kelas;
+    b.textContent = teks;
+    b.addEventListener('click', klik);
+    return b;
+  }
+  function kolomInput(tipe: string | undefined, nilai: string, label: string, ubah: (v: string) => void) {
+    const el = document.createElement(tipe === 'area' ? 'textarea' : 'input') as HTMLInputElement;
+    el.className = 'input min-w-0';
+    if (tipe === 'area') (el as unknown as HTMLTextAreaElement).rows = Math.max(1, nilai.split('\n').length);
+    else el.type = tipe || 'text';
+    el.value = nilai;
+    el.placeholder = label;
+    el.setAttribute('aria-label', label);
+    el.addEventListener('input', () => ubah(el.value));
+    return el;
+  }
+
+  function editorTabel(nama: string) {
+    const wadah = $(`[data-tabel="${nama}"]`);
+    const kolom = KOLOM[nama];
+    const rows: Baris[] = d[nama];
+    wadah.className = 'space-y-2';
+    wadah.replaceChildren(
+      ...rows.map((r, i) => {
+        const baris = document.createElement('div');
+        baris.className = 'flex items-start gap-1.5';
+        const grid = document.createElement('div');
+        grid.className = 'grid min-w-0 flex-1 gap-1.5';
+        grid.style.gridTemplateColumns = kolom.map((c) => `minmax(0,${c.lebar})`).join(' ');
+        grid.append(...kolom.map((c) => kolomInput(c.tipe, r[c.k] || '', c.label, (v) => { r[c.k] = v; simpan(); })));
+        const hapus = tombol('✕', 'icon-btn-sm mt-1.5 shrink-0', () => { rows.splice(i, 1); editorTabel(nama); simpan(); });
+        hapus.setAttribute('aria-label', 'Hapus baris');
+        baris.append(grid, hapus);
+        return baris;
+      }),
+      tombol('+ Tambah baris', 'btn btn-ghost btn-sm', () => { rows.push({}); editorTabel(nama); simpan(); }),
+    );
+  }
+
+  function editorTambahan() {
+    const list: Tambahan[] = d.tambahan;
+    $('#prTambahan').replaceChildren(
+      ...list.map((t, i) => {
+        const kotak = document.createElement('div');
+        kotak.className = 'surface-muted space-y-2 p-3';
+        kotak.append(kolomInput(undefined, t.judul, 'Judul bagian, mis. Perlengkapan', (v) => { t.judul = v; simpan(); }));
+        if (t.jenis === 'tabel') {
+          kotak.append(kolomInput(undefined, t.kolom, 'Nama kolom, pisahkan dengan |  (mis. Barang | Jumlah | PJ)', (v) => { t.kolom = v; simpan(); }));
+        }
+        const isi = kolomInput('area', t.teks, t.jenis === 'tabel' ? 'Satu baris = satu baris tabel, pisahkan kolom dengan |' : 'Isi bagian', (v) => { t.teks = v; simpan(); });
+        (isi as unknown as HTMLTextAreaElement).rows = 4;
+        kotak.append(isi, tombol('Hapus bagian', 'btn btn-danger-soft btn-sm', () => { list.splice(i, 1); editorTambahan(); simpan(); }));
+        return kotak;
+      }),
+    );
+  }
+
+  function isiForm() {
+    document.querySelectorAll<HTMLInputElement>('[data-f]').forEach((el) => (el.value = d[el.dataset.f!] ?? ''));
+    Object.keys(KOLOM).forEach(editorTabel);
+    editorTambahan();
+    isiPilihanDraf();
+    gambar();
+  }
+
+  // ---------- Pratinjau dokumen ----------
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const baris = (s: unknown) => String(s ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const rp = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+  const tgl = (s: string, hari = false) =>
+    s ? new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { ...(hari ? { weekday: 'long' } : {}), day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const romawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+  const terisi = (rows: Baris[], kunci: string[]) => (rows || []).filter((r) => kunci.some((k) => String(r[k] || '').trim()));
+  const paragraf = (s: string) => String(s || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p class="par">${esc(p)}</p>`).join('');
+
+  function gambar() {
+    const bagian: [string, string][] = [];
+    const tambah = (judul: string, html: string) => html && bagian.push([judul, html]);
+
+    tambah('Latar Belakang', paragraf(d.latar));
+    tambah('Tujuan', baris(d.tujuan).length ? `<ol class="angka">${baris(d.tujuan).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '');
+    tambah('Bentuk Kegiatan', paragraf(d.bentuk));
+    tambah('Tema', d.tema ? `<p>"${esc(d.tema)}"</p>` : '');
+    const waktu = [['Hari/Tanggal', tgl(d.tanggal, true)], ['Tempat', d.tempat], ['Waktu', d.waktu]].filter((x) => x[1]);
+    tambah('Waktu dan Tempat', waktu.length ? `<table class="titik">${waktu.map(([a, b]) => `<tr><td>${a}</td><td>:</td><td>${esc(b)}</td></tr>`).join('')}</table>` : '');
+
+    const peserta = terisi(d.peserta, ['nama', 'jumlah']);
+    const total = peserta.reduce((n, r) => n + (Number(r.jumlah) || 0), 0);
+    tambah('Jumlah Peserta', peserta.length
+      ? `<p>Peserta yang akan mengikuti kegiatan ini adalah ${total} orang, antara lain:</p><ol class="huruf">${peserta.map((r) => `<li>${esc(r.nama)}${r.jumlah ? ` ${esc(r.jumlah)} orang` : ''}</li>`).join('')}</ol>`
+      : '');
+
+    const panitia = terisi(d.panitia, ['nama']);
+    tambah('Susunan Panitia', panitia.length
+      ? `<table class="titik">${panitia.map((r) => {
+          const n = baris(r.nama);
+          return `<tr><td>• ${esc(r.jabatan)}</td><td>:</td><td>${n.length > 1 ? `<ol class="huruf">${n.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : esc(n[0])}</td></tr>`;
+        }).join('')}</table>`
+      : '');
+
+    const acara = terisi(d.acara, ['waktu', 'acara', 'pengisi']);
+    tambah('Susunan Acara', acara.length
+      ? `<table class="kotak"><thead><tr><th>WAKTU</th><th>ACARA</th><th>PENGISI ACARA</th></tr></thead><tbody>${acara.map((r) => `<tr><td>${esc(r.waktu)}</td><td>${esc(r.acara)}</td><td>${esc(r.pengisi)}</td></tr>`).join('')}</tbody></table>`
+      : '');
+
+    const anggaran = terisi(d.anggaran, ['item', 'harga']);
+    if (anggaran.length) {
+      const nilai = (r: Baris) => (Number(r.harga) || 0) * (r.jumlah ? Number(r.jumlah) || 0 : 1);
+      const jml = anggaran.reduce((n, r) => n + nilai(r), 0);
+      const pihak = baris(d.bagi);
+      const kelipatan = Number(d.bulat) || 1;
+      const perPihak = pihak.length > 1 ? Math.ceil(jml / pihak.length / kelipatan) * kelipatan : 0;
+      tambah('Anggaran Biaya',
+        `<p>Anggaran dana yang diperlukan untuk kegiatan ini sebagai berikut:</p><table class="kotak"><thead><tr><th>No</th><th>Pengeluaran</th><th>Biaya</th><th>Jumlah</th><th>Total</th></tr></thead><tbody>${anggaran
+          .map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.item)}</td><td class="kanan">${rp(Number(r.harga) || 0)}</td><td>${r.jumlah ? esc(`${r.jumlah} ${r.satuan || ''}`) : '-'}</td><td class="kanan">${rp(nilai(r))}</td></tr>`)
+          .join('')}<tr><th colspan="4">TOTAL DANA</th><td class="kanan"><b>${rp(jml)}</b></td></tr>${perPihak ? `<tr><th colspan="4">Anggaran biaya keseluruhan dibagi ${pihak.length}</th><td class="kanan"><b>${rp(perPihak)}</b></td></tr>` : ''}</tbody></table>${
+          perPihak ? `<p style="margin-top:8pt"><b>Anggaran dibagi ${pihak.length} oleh:</b></p>${pihak.map((p) => `<p><b>- ${esc(p)}</b></p>`).join('')}` : ''
+        }`);
+    }
+
+    (d.tambahan as Tambahan[]).forEach((t) => {
+      if (!t.teks.trim()) return;
+      if (t.jenis === 'teks') return tambah(t.judul || 'Lain-lain', paragraf(t.teks));
+      const belah = (s: string) => s.split('|').map((x) => x.trim());
+      const rows = baris(t.teks).map(belah);
+      const kepala = t.kolom.trim() ? belah(t.kolom) : [];
+      const lebar = Math.max(kepala.length, ...rows.map((r) => r.length));
+      const sel = (r: string[], tag: string) => `<tr>${Array.from({ length: lebar }, (_, i) => `<${tag}>${esc(r[i])}</${tag}>`).join('')}</tr>`;
+      tambah(t.judul || 'Lain-lain', `<table class="kotak">${kepala.length ? `<thead>${sel(kepala, 'th')}</thead>` : ''}<tbody>${rows.map((r) => sel(r, 'td')).join('')}</tbody></table>`);
+    });
+
+    tambah('Penutup', paragraf(d.penutup));
+
+    const ttd = (judul: string, rows: Baris[]) => {
+      const r = terisi(rows, ['jabatan', 'nama']);
+      return r.length
+        ? `<div class="ttd"><p style="text-align:center;margin-bottom:8pt"><b>${judul},</b></p><div class="ttd-baris">${r.map((x) => `<div><span>${esc(x.jabatan)}</span><span>${esc(x.nama) || '(……………………)'}</span></div>`).join('')}</div></div>`
+        : '';
+    };
+
+    $('#prKertas').innerHTML =
+      `<div class="sampul">PROPOSAL KEGIATAN\n${esc(d.judul)}<svg viewBox="0 0 90 150" preserveAspectRatio="none" aria-hidden="true"><path d="M20 12 21 133M45 0l2 150M70 13l1 120" stroke="#000" stroke-width=".7" fill="none"/></svg></div>` +
+      `<div class="arab">السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ</div>` +
+      bagian.map(([judul, html], i) => `<h3><span>${romawi[i]}.</span><span>${esc(judul)}</span></h3><div class="isi">${html}</div>`).join('') +
+      `<div class="arab" style="font-size:18pt;margin:14pt 0">اَلْحَمْدُ لِلّٰهِ جَزَاكُمُ اللهُ خَيْرًا</div>` +
+      `<div class="blok-ttd"><p style="text-align:right">${esc([d.kota, tgl(d.tglSurat)].filter(Boolean).join(', '))}</p>` +
+      ttd('Mengetahui', d.mengetahui) +
+      ttd('Menyetujui', d.menyetujui) +
+      capSetuju() +
+      '</div>';
+  }
+
+  // ---------- Persetujuan online ----------
+  const ISI = ['judul', 'tema', 'tanggal', 'waktu', 'tempat', 'latar', 'tujuan', 'bentuk', 'peserta', 'panitia', 'acara', 'anggaran', 'bagi', 'bulat', 'tambahan', 'penutup', 'kota', 'tglSurat', 'mengetahui', 'menyetujui'];
+  const isiDraf = (x: Draf) => JSON.stringify(Object.fromEntries(ISI.map((k) => [k, x[k]])));
+  const waktuSingkat = (s: string) => (s ? new Date(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+
+  function capSetuju() {
+    const p = d.persetujuan;
+    if (!p || p.sidik !== isiDraf(d)) return '';
+    const orang = [['Ketua Umum', p.Ketua_Nama, p.Ketua_Waktu], ['Bendahara', p.Bendahara_Nama, p.Bendahara_Waktu]].filter((x) => x[1]);
+    if (!orang.length) return '';
+    return `<div class="blok-ttd" style="margin-top:14pt;font-size:10pt">${orang.map(([jab, nm, w]) => `<p>✔ Disetujui online oleh ${esc(nm)} (${jab}), ${waktuSingkat(w)}</p>`).join('')}</div>`;
+  }
+
+  const userId = String((akun as any)?.id || '');
+  const peranSaya = String(akun?.role || '').split(',').map((r) => r.trim());
+  const KUNCI_TIKET = 'mm_tiket_notif';
+  function tiket(): string {
+    try {
+      const t = JSON.parse(sessionStorage.getItem(KUNCI_TIKET) || localStorage.getItem(KUNCI_TIKET) || 'null');
+      return t && t.id === userId ? String(t.tiket) : '';
+    } catch {
+      return '';
+    }
+  }
+  function pesan(ok: boolean, teks: string) {
+    const el = $('#prPesan');
+    el.textContent = teks;
+    el.classList.remove('hidden', 'alert-error', 'alert-success');
+    el.classList.add(ok ? 'alert-success' : 'alert-error');
+  }
+  async function api(aksi: string, isi: Record<string, string> = {}): Promise<any> {
+    const password = $<HTMLInputElement>('#prPass').value.trim();
+    try {
+      const res = await fetch('/api/proposal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aksi, userId, password, tiket: password ? '' : tiket(), ...isi }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.butuhPassword) {
+        sessionStorage.removeItem(KUNCI_TIKET);
+        localStorage.removeItem(KUNCI_TIKET);
+        $<HTMLInputElement>('#prPass').value = '';
+        $('#prKotakPass').classList.remove('hidden');
+      }
+      if (data.tiket) {
+        const t = JSON.stringify({ id: userId, tiket: data.tiket });
+        sessionStorage.setItem(KUNCI_TIKET, t);
+        if (localStorage.getItem('mm_login_data')) localStorage.setItem(KUNCI_TIKET, t);
+        $<HTMLInputElement>('#prPass').value = '';
+        $('#prKotakPass').classList.add('hidden');
+      }
+      if (!res.ok || !data.ok) {
+        pesan(false, data.pesan || 'Gagal. Coba lagi.');
+        return null;
+      }
+      return data;
+    } catch {
+      pesan(false, 'Gagal. Periksa koneksi internet.');
+      return null;
+    }
+  }
+
+  function kartuProposal(p: any) {
+    const kotak = document.createElement('div');
+    kotak.className = 'surface-muted space-y-2 p-3 text-sm';
+    const warna: Record<string, string> = { Menunggu: 'badge-amber', Disetujui: 'badge-emerald', Revisi: 'badge-violet', Ditolak: 'badge-rose' };
+    kotak.innerHTML =
+      `<div class="flex items-start justify-between gap-2"><b class="min-w-0">${esc(p.Judul)}</b><span class="badge ${warna[p.Status] || 'badge-slate'}">${esc(p.Status)}</span></div>` +
+      `<div class="text-xs text-slate-500 dark:text-slate-400">${esc(p.Pengaju_Nama)} • ${waktuSingkat(p.Diubah)}${p.Total ? ' • ' + esc(p.Total) : ''}<br>Ketua Umum: ${p.Ketua_Nama ? '✅' : '⏳'} • Bendahara: ${p.Bendahara_Nama ? '✅' : '⏳'}${p.Catatan ? '<br>Catatan — ' + esc(p.Catatan) : ''}</div>`;
+    const aksi = document.createElement('div');
+    aksi.className = 'flex flex-wrap gap-2';
+    aksi.append(tombol('👁️ Buka', 'btn btn-secondary btn-sm', () => buka(p)));
+    const sebagai = [
+      ...(peranSaya.includes('Ketua Umum') && !p.Ketua_Nama ? [['ketua', 'Ketua Umum']] : []),
+      ...(peranSaya.includes('Bendahara') && !p.Bendahara_Nama ? [['bendahara', 'Bendahara']] : []),
+    ];
+    if (p.Status === 'Menunggu') {
+      sebagai.forEach(([kode, label]) => aksi.append(tombol(`✅ Setuju (${label})`, 'btn btn-success btn-sm', () => putuskan(p, kode, 'setuju'))));
+    }
+    if (p.Status !== 'Ditolak' && (peranSaya.includes('Ketua Umum') || peranSaya.includes('Bendahara'))) {
+      const kode = peranSaya.includes('Ketua Umum') ? 'ketua' : 'bendahara';
+      aksi.append(
+        tombol('✏️ Revisi', 'btn btn-warning btn-sm', () => putuskan(p, kode, 'revisi')),
+        tombol('❌ Tolak', 'btn btn-danger-soft btn-sm', () => putuskan(p, kode, 'tolak')),
+      );
+    }
+    kotak.append(aksi);
+    return kotak;
+  }
+
+  async function muatDaftar() {
+    $('#prDaftar').textContent = 'Memuat daftar proposal…';
+    const h = await api('daftar');
+    if (!h) return void ($('#prDaftar').textContent = '');
+    $('#prPesan').classList.add('hidden');
+    if (!h.daftar.length) return void ($('#prDaftar').textContent = 'Belum ada proposal yang diajukan.');
+    $('#prDaftar').replaceChildren(...h.daftar.map(kartuProposal));
+  }
+
+  async function buka(p: any) {
+    const h = await api('ambil', { id: p.ID });
+    if (!h) return;
+    let isi: Record<string, any>;
+    try {
+      isi = JSON.parse(h.proposal.Data_JSON);
+    } catch {
+      return pesan(false, 'Data proposal rusak.');
+    }
+    const lama = semua.find((x) => x.serverId === p.ID);
+    if (lama && isiDraf(lama) !== isiDraf({ ...drafBaru(), ...isi }) && !confirm('Draf di perangkat ini akan diganti dengan versi yang diajukan. Lanjut?')) return;
+    d = { ...drafBaru(), ...isi, id: lama?.id || 'P' + Date.now(), serverId: p.ID };
+    d.persetujuan = { ...h.proposal, Data_JSON: '', sidik: isiDraf(d) };
+    semua = [d, ...semua.filter((x) => x.id !== d.id)];
+    isiForm();
+    simpan();
+    pesan(true, 'Proposal dibuka. Lihat isinya di bagian Pratinjau.');
+  }
+
+  async function putuskan(p: any, sebagai: string, keputusan: string) {
+    let catatan = '';
+    if (keputusan === 'setuju') {
+      if (!confirm(`Setujui proposal "${p.Judul}"?`)) return;
+    } else {
+      const t = prompt(keputusan === 'revisi' ? 'Apa yang perlu direvisi?' : 'Alasan ditolak:');
+      if (t === null) return;
+      catatan = t;
+    }
+    const h = await api('putuskan', { id: p.ID, versi: p.Diubah, sebagai, keputusan, catatan });
+    if (!h) return;
+    await muatDaftar();
+    pesan(true, `Tersimpan. Status: ${h.status}.`);
+  }
+
+  $('#prAjukan').addEventListener('click', async (e) => {
+    const judul = namaDraf(d);
+    if (!String(d.judul || '').trim()) return pesan(false, 'Isi judul kegiatan dulu.');
+    if (!confirm(`Ajukan "${judul}" ke Ketua Umum dan Bendahara?${d.serverId ? ' Persetujuan sebelumnya akan diulang.' : ''}`)) return;
+    const tombolAjukan = e.currentTarget as HTMLButtonElement;
+    tombolAjukan.disabled = true;
+    const total = $('#prKertas').textContent?.match(/TOTAL DANA(Rp [0-9.]+)/)?.[1] || '';
+    const h = await api('ajukan', { id: d.serverId || '', judul: String(d.judul).replace(/\s+/g, ' ').trim(), total, data: isiDraf(d) });
+    tombolAjukan.disabled = false;
+    if (!h) return;
+    d.serverId = h.id;
+    delete d.persetujuan;
+    simpan();
+    await muatDaftar();
+    pesan(true, 'Proposal diajukan. Ketua Umum dan Bendahara dapat notifikasi.');
+  });
+  $('#prMuat').addEventListener('click', muatDaftar);
+  $('#prMasuk').addEventListener('click', muatDaftar);
+  $('#prPass').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') muatDaftar(); });
+
+  // ---------- Kejadian ----------
+  $('#prForm').addEventListener('submit', (e) => e.preventDefault());
+  document.querySelectorAll<HTMLInputElement>('[data-f]').forEach((el) =>
+    el.addEventListener('input', () => { d[el.dataset.f!] = el.value; simpan(); }),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-tambah]').forEach((b) =>
+    b.addEventListener('click', () => {
+      d.tambahan.push({ jenis: b.dataset.tambah, judul: '', teks: '', kolom: '' });
+      editorTambahan();
+      simpan();
+    }),
+  );
+
+  $<HTMLSelectElement>('#f-agenda').addEventListener('change', (e) => {
+    const sel = e.target as HTMLSelectElement;
+    const isi = sel.selectedOptions[0]?.dataset.isi;
+    if (!isi) return;
+    const a = JSON.parse(isi);
+    if ((d.judul || d.tempat) && !confirm('Judul, tanggal, waktu, dan tempat akan diganti dengan data agenda. Lanjut?')) return void (sel.value = '');
+    Object.assign(d, { judul: a.nama.toUpperCase(), tanggal: a.tanggal, waktu: a.waktu, tempat: a.tempat });
+    if (a.acara.length) d.acara = a.acara;
+    sel.value = '';
+    isiForm();
+    simpan();
+  });
+
+  $<HTMLSelectElement>('#prDraf').addEventListener('change', (e) => {
+    d = semua.find((x) => x.id === (e.target as HTMLSelectElement).value) || d;
+    isiForm();
+  });
+  $('#prBaru').addEventListener('click', () => {
+    d = drafBaru();
+    semua.unshift(d);
+    isiForm();
+    simpan();
+  });
+  $('#prHapus').addEventListener('click', () => {
+    if (!confirm(`Hapus draf "${namaDraf(d)}" dari perangkat ini?`)) return;
+    semua = semua.filter((x) => x.id !== d.id);
+    d = semua[0] || drafBaru();
+    if (!semua.length) semua = [d];
+    isiForm();
+    simpan();
+  });
+  $('#prUnduh').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' }));
+    a.download = `proposal-${namaDraf(d).replace(/[^A-Za-z0-9]+/g, '-').slice(0, 40)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $<HTMLInputElement>('#prBuka').addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const x = JSON.parse(await file.text());
+      if (!x || typeof x !== 'object' || !Array.isArray(x.anggaran)) throw new Error('bukan draf');
+      d = { ...drafBaru(), ...x, id: 'P' + Date.now() };
+      semua.unshift(d);
+      isiForm();
+      simpan();
+    } catch {
+      alert('File itu bukan draf proposal.');
+    }
+  });
+
+  // Cetak: salin kertas ke <body> supaya hanya dokumen yang ikut tercetak (juga berlaku untuk Ctrl+P)
+  window.addEventListener('beforeprint', () => {
+    if (!boleh) return;
+    document.getElementById('prCetak')?.remove();
+    const wadah = document.createElement('div');
+    wadah.id = 'prCetak';
+    const salinan = $('#prKertas').cloneNode(true) as HTMLElement;
+    salinan.removeAttribute('id');
+    wadah.append(salinan);
+    document.body.append(wadah);
+    document.body.classList.add('cetak-proposal');
+  });
+  window.addEventListener('afterprint', () => {
+    document.getElementById('prCetak')?.remove();
+    document.body.classList.remove('cetak-proposal');
+  });
+  ['#prCetakAtas', '#prCetakBawah'].forEach((s) => $(s).addEventListener('click', () => window.print()));
+
+  if (boleh) {
+    isiForm();
+    if (tiket()) muatDaftar();
+    else $('#prKotakPass').classList.remove('hidden');
+  }
+</script>

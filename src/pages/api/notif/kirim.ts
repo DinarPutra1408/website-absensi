@@ -61,7 +61,9 @@ export const POST: APIRoute = async ({ request }) => {
     return balas({ ok: false, pesan: password ? 'Password salah' : 'Sesi habis, masukkan password sekali lagi', butuhPassword: true }, 403);
   }
   const peran = String(pengirim.Role ?? '').split(',').map((r) => r.trim());
-  if (!peran.some((r) => BOLEH.includes(r))) return balas({ ok: false, pesan: 'Akun ini tidak boleh mengirim notifikasi' }, 403);
+  // Tiket saja boleh untuk Ketua & Bendahara (dipakai halaman proposal)
+  const diizinkan = hanyaTiket ? [...BOLEH, 'Ketua', 'Bendahara'] : BOLEH;
+  if (!peran.some((r) => diizinkan.includes(r))) return balas({ ok: false, pesan: 'Akun ini tidak boleh mengirim notifikasi' }, 403);
   const tiketBaru = rahasia ? buatTiket(rahasia, userId, sandi) : '';
   if (hanyaTiket) return balas({ ok: true, tiket: tiketBaru });
   if (!adaKunciFirebase()) return balas({ ok: false, pesan: 'Notifikasi belum diatur di server' }, 503);

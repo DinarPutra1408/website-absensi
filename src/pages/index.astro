@@ -300,11 +300,11 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
       });
     }
 
-    // Pengurus yang boleh kirim notifikasi dapat "tiket" saat login, supaya tidak ketik password lagi
+    // Pengurus dapat "tiket" saat login, supaya tidak ketik password lagi (kirim notif & proposal)
     function mintaTiketNotif(id, role, password, ingat) {
       localStorage.removeItem('mm_tiket_notif');
       sessionStorage.removeItem('mm_tiket_notif');
-      const boleh = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Sekretaris'];
+      const boleh = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Ketua', 'Sekretaris', 'Bendahara'];
       if (!daftarPeran(role).some(r => boleh.includes(r))) return;
       fetch('/api/notif/kirim', {
         method: 'POST',

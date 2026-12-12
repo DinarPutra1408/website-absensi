@@ -13,6 +13,10 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
   subheading="Susun RAB kegiatan, catat kas masuk dan keluar, dan pantau status pengajuan."
   width="lg"
 >
+  <Fragment slot="hero-actions">
+    <a href="/proposal" class="btn btn-secondary">📝 Buat Proposal</a>
+  </Fragment>
+
   <Fragment slot="head">
     <script is:inline src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
   </Fragment>
