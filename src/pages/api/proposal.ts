@@ -5,6 +5,7 @@ import type { APIRoute } from 'astro';
 import { adaKunciFirebase, bacaEnv, kirimKeTopik } from '../../lib/fcm';
 import { topikUser } from '../../lib/pengingat';
 import { buatTiket, tiketSah } from '../../lib/tiket';
+import { urlSheets } from '../../lib/sheets';
 
 export const prerender = false;
 
@@ -37,7 +38,7 @@ export const POST: APIRoute = async ({ request }) => {
   const aksi = teks('aksi');
   if (!userId || (!password && !tiket)) return balas({ ok: false, pesan: 'Masukkan password akunmu', butuhPassword: true }, 400);
 
-  const apiUrl = bacaEnv('SECRET_SHEETS_API_URL') || bacaEnv('PUBLIC_SECRET_SHEETS_API_URL') || String(import.meta.env.PUBLIC_SECRET_SHEETS_API_URL ?? '');
+  const apiUrl = urlSheets();
   const kunci = bacaEnv('PROPOSAL_SECRET');
   const rahasia = bacaEnv('CRON_SECRET');
   if (!kunci) return balas({ ok: false, pesan: 'Persetujuan online belum diatur di server' }, 503);

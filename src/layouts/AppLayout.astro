@@ -75,6 +75,23 @@ const hasHeroActions = Astro.slots.has('hero-actions');
     })();
   </script>
 
+  <!-- Sesi server habis saat dashboard memuat/menyimpan data -> kembali ke halaman login -->
+  <script is:inline>
+    (function () {
+      var asli = window.fetch;
+      window.fetch = function (url) {
+        return asli.apply(this, arguments).then(function (res) {
+          if (res.status === 401 && String(url).indexOf('/api/sheets') === 0) {
+            localStorage.removeItem('mm_login_data');
+            sessionStorage.removeItem('mm_login_data');
+            location.href = '/';
+          }
+          return res;
+        });
+      };
+    })();
+  </script>
+
   <slot name="head" />
 </head>
 <body {...bodyAttrs}>
@@ -318,7 +335,9 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           sessionStorage.removeItem('mm_tiket_notif');
           localStorage.removeItem('mm_login_data');
           sessionStorage.removeItem('mm_login_data');
-          window.location.href = '/';
+          fetch('/api/login', { method: 'DELETE' }).catch(function () {}).then(function () {
+            window.location.href = '/';
+          });
         });
       });
     })();

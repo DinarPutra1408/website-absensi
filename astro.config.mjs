@@ -56,9 +56,10 @@ export default defineConfig({
         access: 'secret',
         optional: true
       }),
-      PUBLIC_SECRET_SHEETS_API_URL: envField.string({
-        context: 'client', 
-        access: 'public',  
+      // Penanda tangan cookie login; kalau kosong dipakai CRON_SECRET
+      SESSION_SECRET: envField.string({
+        context: 'server',
+        access: 'secret',
         optional: true
       }),
     }

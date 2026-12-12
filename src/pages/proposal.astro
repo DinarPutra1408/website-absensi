@@ -2,14 +2,16 @@
 import AppLayout from '../layouts/AppLayout.astro';
 import { waktuMulai, labelWaktu, type Kegiatan } from '../lib/pengingat';
 
-const API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+import { jagaHalaman, PENGURUS, punya } from '../lib/sesi';
+
+const sesi = await jagaHalaman(Astro.cookies);
+if (sesi instanceof Response) return sesi;
 const nama = Astro.url.searchParams.get('nama') || '';
 
 // Agenda dari Sekretaris, untuk mengisi proposal secara otomatis
 let agenda: { id: string; label: string; data: string }[] = [];
 try {
-  const res = await fetch(API_URL, { redirect: 'follow' });
-  const data = await res.json();
+  const data: any = punya(sesi.akun, PENGURUS) ? sesi.data : {};
   agenda = ((data.jadwalKegiatan?.data ?? []) as (Kegiatan & { Jam_Selesai?: string; Sesi_JSON?: string })[])
     .map((k) => ({ k, mulai: waktuMulai(k) }))
     .filter((x) => x.mulai !== null)

@@ -1,10 +1,11 @@
 // Kirim notifikasi manual oleh pengurus (Admin, Ketua Umum, Wakil Ketua, Sekretaris).
-// Karena login website hanya di browser, pengirim dicek ulang di server: peran dari Sheets + tiket login
+// Pengirim dicek ulang di server: peran dari Sheets + tiket login
 // (lib/tiket.ts) atau password. { hanyaTiket: true } dipakai halaman login untuk minta tiket.
 import type { APIRoute } from 'astro';
 import { adaKunciFirebase, bacaEnv, kirimKeTopik } from '../../../lib/fcm';
 import { TOPIK_SEMUA, topikUser } from '../../../lib/pengingat';
 import { buatTiket, tiketSah } from '../../../lib/tiket';
+import { urlSheets } from '../../../lib/sheets';
 
 export const prerender = false;
 
@@ -43,7 +44,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (!hanyaTiket && (!judul || !isi)) return balas({ ok: false, pesan: 'Judul dan isi pesan wajib diisi' }, 400);
   if (!hanyaTiket && !semua && tujuan.length === 0) return balas({ ok: false, pesan: 'Pilih minimal 1 penerima' }, 400);
 
-  const apiUrl = bacaEnv('SECRET_SHEETS_API_URL') || bacaEnv('PUBLIC_SECRET_SHEETS_API_URL') || String(import.meta.env.PUBLIC_SECRET_SHEETS_API_URL ?? '');
+  const apiUrl = urlSheets();
   let pengirim: Akun | undefined;
   try {
     const res = await fetch(apiUrl, { redirect: 'follow' });

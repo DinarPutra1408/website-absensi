@@ -1,7 +1,11 @@
 ---
 import AppLayout from '../../layouts/AppLayout.astro';
 
-const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+import { INTI, jagaHalaman } from '../../lib/sesi';
+
+const sesi = await jagaHalaman(Astro.cookies, [...INTI, 'Ketua'], 60_000);
+if (sesi instanceof Response) return sesi;
+const GOOGLE_API_URL = '/api/sheets';
 const ketuaNama = Astro.url.searchParams.get('nama') || 'Ketua';
 const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
 ---

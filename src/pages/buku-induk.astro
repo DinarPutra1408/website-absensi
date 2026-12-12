@@ -1,7 +1,11 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
 
-const API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+import { jagaHalaman } from '../lib/sesi';
+
+const sesi = await jagaHalaman(Astro.cookies, undefined, 60_000);
+if (sesi instanceof Response) return sesi;
+const API_URL = '/api/sheets';
 const nama = Astro.url.searchParams.get('nama') || '';
 ---
 

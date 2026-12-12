@@ -4,6 +4,7 @@
 //   ?uji=USR055           -> kirim 1 notifikasi tes ke user itu saja
 import type { APIRoute } from 'astro';
 import { adaKunciFirebase, bacaEnv, kirimKeTopik } from '../../../lib/fcm';
+import { urlSheets } from '../../../lib/sheets';
 import { pengingatJatuhTempo, topikUser, type Kegiatan } from '../../../lib/pengingat';
 
 export const prerender = false;
@@ -41,7 +42,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   dari = Math.max(dari, sampai - 3 * 60 * MENIT);
   if (dari >= sampai) return balas({ ok: true, dikirim: 0, pesan: 'Jendela kosong' });
 
-  const apiUrl = bacaEnv('SECRET_SHEETS_API_URL') || bacaEnv('PUBLIC_SECRET_SHEETS_API_URL') || String(import.meta.env.PUBLIC_SECRET_SHEETS_API_URL ?? '');
+  const apiUrl = urlSheets();
   if (!apiUrl) return balas({ ok: false, pesan: 'URL API Sheets belum diatur' }, 503);
 
   let kegiatan: Kegiatan[];

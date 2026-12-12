@@ -1,8 +1,6 @@
 ---
 // index.astro - HALAMAN LOGIN + KARTU IDENTITAS
 import AppLayout from '../layouts/AppLayout.astro';
-
-const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 ---
 
 <AppLayout title="Masuk · MM Tandes Barat" showHeader={false}>
@@ -189,8 +187,7 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
     .btn-logout:hover { background: rgba(239, 68, 68, 0.1); color: #ef4444; border-color: #ef4444; }
   </style>
 
-  <!-- 🔥 PENTING: Gunakan define:vars untuk passing variabel dari Astro -->
-  <script define:vars={{ GOOGLE_API_URL }}>
+  <script is:inline>
     // 🔥 PASSWORD TOGGLE
     const passwordInput = document.getElementById('password');
     const togglePasswordBtn = document.getElementById('togglePasswordBtn');
@@ -223,6 +220,7 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
 
           if (Date.now() - loginData.timestamp < maxAge) {
             showCardModal(loginData, true);
+            cekSesi(loginData);
           } else {
             localStorage.removeItem('mm_login_data');
           }
@@ -231,6 +229,25 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
         }
       }
     });
+
+    // Kartu tampil dulu, lalu dipastikan ke server bahwa sesinya masih sah (dan perannya terbaru)
+    async function cekSesi(loginData) {
+      try {
+        const res = await fetch('/api/login');
+        if (res.status === 401) {
+          localStorage.removeItem('mm_login_data');
+          sessionStorage.removeItem('mm_login_data');
+          document.getElementById('cardModal').style.display = 'none';
+          errorBox.textContent = 'Sesi berakhir, silakan masuk lagi.';
+          errorBox.style.display = 'block';
+        } else if (res.ok) {
+          const d = await res.json();
+          showCardModal({ ...loginData, ...d.akun }, true);
+        }
+      } catch (e) {
+        // Sedang offline: biarkan kartu tetap tampil
+      }
+    }
 
     // 🔥 LOGIN FORM HANDLER
     const loginForm = document.getElementById('loginForm');
@@ -251,43 +268,23 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
         if (submitBtn) submitBtn.disabled = true;
 
         try {
-          if (!GOOGLE_API_URL) {
-            throw new Error("API URL tidak ditemukan!");
-          }
-
-          const response = await fetch(GOOGLE_API_URL, {
-            method: 'GET',
-            redirect: 'follow',
-            headers: { 'Accept': 'application/json' }
+          // Password dicek di server; yang kembali hanya profil (id, nama, peran, kelompok)
+          const response = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, ingat: rememberMe })
           });
+          const data = await response.json().catch(() => ({}));
 
-          const data = await response.json();
-          const users = data.users || [];
-
-          const matchedUser = users.find((u) => {
-            const dbUsername = (u.Username || u.username || u.Username_User || "").toString().trim();
-            const dbPassword = (u.Password || u.password || "").toString().trim();
-            return dbUsername === username && dbPassword === password;
-          });
-
-          if (matchedUser) {
-            const userRole = matchedUser.Role || matchedUser.role || "User";
-            const userNama = matchedUser.Nama || matchedUser.nama || "Muda Mudi";
-            const userId = matchedUser.ID_User || matchedUser.id_user || "";
-            const userKelompok = matchedUser.Kelompok || matchedUser.NamaKelompok || matchedUser.Nama_Kelompok || matchedUser.kelompok || "";
-
-            mintaTiketNotif(userId, userRole, password, rememberMe);
-
-            showCardModal({
-              id: userId,
-              nama: userNama,
-              role: userRole,
-              kelompok: userKelompok
-            }, rememberMe);
-          } else {
+          if (response.ok && data.ok) {
+            mintaTiketNotif(data.akun.id, data.akun.role, password, rememberMe);
+            showCardModal(data.akun, rememberMe);
+          } else if (response.status === 401) {
             loadingBox.style.display = 'none';
             errorBox.textContent = 'Username atau password salah.';
             errorBox.style.display = 'block';
+          } else {
+            throw new Error(data.pesan || 'Server bermasalah');
           }
         } catch (error) {
           loadingBox.style.display = 'none';
@@ -400,13 +397,14 @@ const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
       };
 
       // 🔥 LOGOUT / GANTI AKUN BUTTON
-      document.getElementById('logoutBtn').onclick = () => {
+      document.getElementById('logoutBtn').onclick = async () => {
         if (confirm('Yakin ingin logout? Anda akan kembali ke halaman login.')) {
           if (window.mmLepasNotif) window.mmLepasNotif();
           localStorage.removeItem('mm_login_data');
           sessionStorage.removeItem('mm_login_data');
           localStorage.removeItem('mm_tiket_notif');
           sessionStorage.removeItem('mm_tiket_notif');
+          await fetch('/api/login', { method: 'DELETE' }).catch(() => {});
           window.location.reload();
         }
       };

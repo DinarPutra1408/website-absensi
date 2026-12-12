@@ -2,7 +2,11 @@
 import AppLayout from '../layouts/AppLayout.astro';
 import { aktif, labelWaktu, waktuMulai, type Kegiatan } from '../lib/pengingat';
 
-const API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+import { jagaHalaman, punya } from '../lib/sesi';
+
+const sesi = await jagaHalaman(Astro.cookies);
+if (sesi instanceof Response) return sesi;
+const bolehKirim = punya(sesi.akun, ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Sekretaris']);
 const nama = Astro.url.searchParams.get('nama') || '';
 
 // Hanya ID, nama, dan kelompok yang dikirim ke browser
@@ -10,8 +14,7 @@ let anggota: { id: string; nama: string; kelompok: string }[] = [];
 let agenda: { id: string; label: string; judul: string; isi: string; tujuan: string; lewat: boolean }[] = [];
 let gagalMuat = false;
 try {
-  const res = await fetch(API_URL, { redirect: 'follow' });
-  const data = await res.json();
+  const data: any = bolehKirim ? sesi.data : {};
   anggota = (data.users ?? [])
     .filter((u: any) => u.ID_User && String(u.Role).trim() !== 'Admin')
     .map((u: any) => ({ id: String(u.ID_User).trim(), nama: String(u.Nama ?? '').trim(), kelompok: String(u.Kelompok ?? '').trim() }))

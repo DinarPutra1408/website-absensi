@@ -1,7 +1,6 @@
 ---
 import AppLayout from '../../layouts/AppLayout.astro';
-
-const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+import { idDari, jagaHalaman, PENGURUS, punya } from '../../lib/sesi';
 
 const userId = Astro.url.searchParams.get('id') || '';
 const userNama = Astro.url.searchParams.get('nama') || '';
@@ -10,21 +9,18 @@ if (!userId) {
   return Astro.redirect('/');
 }
 
+const sesi = await jagaHalaman(Astro.cookies);
+if (sesi instanceof Response) return sesi;
+// Anggota biasa hanya boleh membuka halamannya sendiri
+if (idDari(sesi.akun) !== userId.trim() && !punya(sesi.akun, PENGURUS)) {
+  return Astro.redirect('/');
+}
+
 let userStats = { Status_Hari_Ini: 'Belum Hadir', Total_Hadir: 0 };
 let targets = { Target_Hadir_1_Bulan: 2, Target_Hadir_3_Bulan: 6 };
 
 try {
-  if (!GOOGLE_API_URL) {
-    throw new Error("Variabel PUBLIC_SECRET_SHEETS_API_URL kosong!");
-  }
-
-  const response = await fetch(GOOGLE_API_URL, {
-    method: 'GET',
-    redirect: 'follow',
-    headers: { 'Accept': 'application/json' }
-  });
-  
-  const data = await response.json();
+  const data: any = sesi.data;
   const users = data.users || [];
 
   const currentLogged = users.find((u: Record<string, string>) => {
@@ -354,7 +350,7 @@ const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' 
 
 
   <script>
-    const GOOGLE_API_URL = import.meta.env.PUBLIC_SECRET_SHEETS_API_URL;
+    const GOOGLE_API_URL = '/api/sheets';
 const CURRENT_USER_ID = document.body.getAttribute('data-user-id') || '';
 const CURRENT_USER_NAMA = document.body.getAttribute('data-user-nama') || '';
 
