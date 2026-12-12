@@ -284,6 +284,11 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
         </div>
 
         <div>
+          <button type="button" id="btnAmbilAbsensi" class="btn btn-secondary btn-block">📥 Ambil dari Absensi (per nama)</button>
+          <p id="infoAbsensi" class="form-hint" aria-live="polite">Mengisi jumlah hadir, persentase, dan daftar nama dari scan absensi hari ini. Lakukan sebelum absensi di-reset.</p>
+        </div>
+
+        <div>
           <label class="label" for="inpJumlahHadir">👥 Jumlah Hadir (orang)</label>
           <input type="number" id="inpJumlahHadir" min="0" inputmode="numeric" placeholder="Contoh: 45" class="input" />
         </div>
@@ -1075,7 +1080,82 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       }
     };
 
+    // Daftar hadir dari absensi hari ini, ditulis di Catatan di antara dua penanda (bisa diambil ulang tanpa dobel)
+    const AWAL_DAFTAR = '=== DAFTAR HADIR ===';
+    const AKHIR_DAFTAR = '=== AKHIR DAFTAR ===';
+
+    function susunDaftarHadir(users, k) {
+      let dipilih = [];
+      try {
+        const v = JSON.parse(k.Assigned_Users || '[]');
+        if (Array.isArray(v) && !v.includes('ALL')) dipilih = v.map(String);
+      } catch (e) { dipilih = []; }
+      const anggota = users.filter(u => u.ID_User && String(u.Role).trim() !== 'Admin');
+      const sasaran = dipilih.length ? anggota.filter(u => dipilih.includes(String(u.ID_User))) : anggota;
+      const aktif = u => (String(u.Status_Anggota || '').trim() || 'Aktif') === 'Aktif';
+      // Agenda umum: persentase dari anggota aktif (sama seperti Panel Admin). Agenda khusus: dari yang diundang.
+      const dasar = dipilih.length ? sasaran : sasaran.filter(aktif);
+      const hadir = sasaran.filter(u => u.Status_Hari_Ini === 'Hadir');
+      const izin = sasaran.filter(u => u.Status_Hari_Ini === 'Izin');
+      const persen = dasar.length ? Math.round(dasar.filter(u => u.Status_Hari_Ini === 'Hadir').length / dasar.length * 100) : 0;
+
+      const perKelompok = (daftar) => {
+        const grup = {};
+        daftar.forEach(u => (grup[String(u.Kelompok || 'Tanpa kelompok').trim()] ||= []).push(String(u.Nama || '').trim()));
+        return Object.keys(grup).sort().map(g => `${g} (${grup[g].length}):\n` + grup[g].sort().map((n, i) => `${i + 1}. ${n}`).join('\n')).join('\n\n');
+      };
+
+      const bagian = [
+        AWAL_DAFTAR,
+        `Kehadiran: ${persen}% dari ${dasar.length} ${dipilih.length ? 'orang yang diundang' : 'anggota aktif'}`,
+        `Hadir: ${hadir.length} · Izin: ${izin.length}`,
+      ];
+      if (hadir.length) bagian.push('', perKelompok(hadir));
+      if (izin.length) bagian.push('', 'IZIN', perKelompok(izin));
+      bagian.push(AKHIR_DAFTAR);
+      return { teks: bagian.join('\n'), hadir: hadir.length, izin: izin.length, persen };
+    }
+
+    function gabungCatatan(lama, daftar) {
+      const i = lama.indexOf(AWAL_DAFTAR);
+      const j = lama.indexOf(AKHIR_DAFTAR);
+      const sisa = (i > -1 && j > i ? lama.slice(0, i) + lama.slice(j + AKHIR_DAFTAR.length) : lama).trim();
+      return sisa ? `${sisa}\n\n${daftar}` : daftar;
+    }
+
+    document.getElementById('btnAmbilAbsensi')?.addEventListener('click', async (e) => {
+      const tombol = e.currentTarget;
+      const info = document.getElementById('infoAbsensi');
+      const row = document.getElementById('laporanRowNumber').value;
+      const k = allKegiatan.find(x => String(x.Row) === String(row));
+      if (!k) return;
+      const hari = d => new Date(d).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' });
+      if (hari(k.Tanggal) !== hari(Date.now()) &&
+          !confirm('Kegiatan ini bukan hari ini, sedangkan data absensi yang tersimpan hanya scan terakhir (belum di-reset). Tetap ambil?')) return;
+
+      tombol.disabled = true;
+      info.textContent = 'Mengambil data absensi…';
+      try {
+        const data = await (await fetch(API_URL)).json();
+        const h = susunDaftarHadir(data.users || [], k);
+        if (!h.hadir && !h.izin) {
+          info.textContent = 'Belum ada yang tercatat hadir atau izin. Mungkin belum di-scan atau sudah di-reset.';
+          return;
+        }
+        document.getElementById('inpJumlahHadir').value = h.hadir;
+        const catatan = document.getElementById('inpCatatanPelaksanaan');
+        catatan.value = gabungCatatan(catatan.value, h.teks);
+        catatan.rows = 10;
+        info.textContent = `✅ ${h.hadir} hadir, ${h.izin} izin (${h.persen}%). Daftar nama masuk ke Catatan di bawah, lalu tekan Simpan.`;
+      } catch (err) {
+        info.textContent = 'Gagal mengambil data absensi. Periksa internet lalu coba lagi.';
+      } finally {
+        tombol.disabled = false;
+      }
+    });
+
     window.openLaporanModal = function(row, judul) {
+      document.getElementById('infoAbsensi').textContent = 'Mengisi jumlah hadir, persentase, dan daftar nama dari scan absensi hari ini. Lakukan sebelum absensi di-reset.';
       const k = allKegiatan.find(x => x.Row === row);
       if (!k) return;
       
