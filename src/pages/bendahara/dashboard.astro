@@ -1,10 +1,11 @@
 ---
 import AppLayout from '../../layouts/AppLayout.astro';
 
-import { INTI, jagaHalaman } from '../../lib/sesi';
+import { INTI, jagaHalaman, punya } from '../../lib/sesi';
 
 const sesi = await jagaHalaman(Astro.cookies, [...INTI, 'Bendahara'], 60_000);
 if (sesi instanceof Response) return sesi;
+const bolehCek = punya(sesi.akun, ['Bendahara']);
 const GOOGLE_API_URL = '/api/sheets';
 const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
 ---
@@ -13,12 +14,12 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
   title="Panel Bendahara · MM Tandes Barat"
   role="bendahara"
   nama={bendaharaNama}
-  heading="RAB & Keuangan"
-  subheading="Susun RAB kegiatan, catat kas masuk dan keluar, dan pantau status pengajuan."
+  heading="Cek RAB & Keuangan"
+  subheading="Periksa RAB dari proposal, dan catat kas masuk serta keluar."
   width="lg"
 >
   <Fragment slot="hero-actions">
-    <a href="/proposal" class="btn btn-secondary">📝 Buat Proposal</a>
+    <a href="/proposal" class="btn btn-secondary">📝 Halaman Proposal</a>
   </Fragment>
 
   <Fragment slot="head">
@@ -29,94 +30,42 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
 
     <!-- TAB -->
     <div class="tabs" role="tablist">
-      <button id="tabRAB" type="button" role="tab" aria-selected="true" class="tab-btn tab tab-active">🧾 Buat RAB</button>
+      <button id="tabCek" type="button" role="tab" aria-selected="true" class="tab-btn tab tab-active">✅ Cek RAB Proposal</button>
       <button id="tabKeuangan" type="button" role="tab" aria-selected="false" class="tab-btn tab">💰 Keuangan</button>
-      <button id="tabHistory" type="button" role="tab" aria-selected="false" class="tab-btn tab">📚 History RAB</button>
     </div>
 
-    <!-- ===== TAB 1: BUAT RAB ===== -->
-    <div id="kontenRAB" class="konten-tab space-y-4">
-
-      <section class="card card-body">
-        <h2 class="section-title">Informasi RAB</h2>
-        <p class="section-desc">Data tersimpan otomatis di browser. Ajukan ke database kalau sudah siap.</p>
-        <div class="mt-4 grid gap-4 md:grid-cols-2">
-          <div>
-            <label class="label" for="rabNamaKegiatan">Nama Kegiatan</label>
-            <input type="text" id="rabNamaKegiatan" placeholder="Contoh: Pengajian Akbar Ramadhan" class="input" oninput="autoSaveDraft()" />
-          </div>
-          <div>
-            <label class="label" for="rabTanggal">Tanggal Pengajuan</label>
-            <input type="date" id="rabTanggal" class="input" onchange="autoSaveDraft()" />
-          </div>
-        </div>
-        <p id="draftStatus" class="form-hint mt-2">Draft belum ada.</p>
-      </section>
-
-      <section class="card overflow-hidden">
+    <!-- ===== TAB 1: CEK RAB PROPOSAL ===== -->
+    <div id="kontenCek" class="konten-tab space-y-4" data-bendahara={bolehCek ? '1' : ''}>
+      <section class="card">
         <div class="card-header">
           <div>
-            <h3 class="section-title">Daftar Kategori</h3>
-            <p class="section-desc">Buat kategori dulu, lalu tambahkan item di bawah.</p>
+            <h2 class="section-title">RAB proposal yang masuk</h2>
+            <p class="section-desc">Cek dan betulkan tabel RAB-nya, lalu teruskan ke Ketua Umum atau kembalikan ke pembuat.</p>
           </div>
-          <button id="btnAddKategori" type="button" class="btn btn-sm btn-secondary">+ Kategori</button>
-        </div>
-        <div id="kategoriList" class="card-body space-y-2">
-          <p class="py-4 text-center text-xs text-slate-400">Belum ada kategori.</p>
-        </div>
-      </section>
-
-      <section class="card overflow-hidden">
-        <div class="card-header">
-          <div>
-            <h3 class="section-title">Item Pengeluaran</h3>
-            <p class="section-desc">Pilih kategori untuk setiap item.</p>
-          </div>
-          <button id="btnAddItem" type="button" class="btn btn-sm btn-primary">+ Tambah Item</button>
+          <button type="button" id="cekMuat" class="btn btn-ghost btn-sm">↻ Muat ulang</button>
         </div>
         <div class="card-body space-y-3">
-          <div id="rabItemsContainer" class="space-y-3"></div>
-          <div class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
-            <span class="text-xs font-bold tracking-wider text-slate-600 uppercase dark:text-slate-300">Total Keseluruhan</span>
-            <span id="rabTotalKeseluruhan" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">Rp0</span>
-          </div>
+          {!bolehCek && <div class="alert alert-info">Kamu hanya bisa melihat. Yang bisa mengubah dan meneruskan hanya Bendahara.</div>}
+          <div id="cekPesan" class="alert hidden" aria-live="polite"></div>
+          <div id="cekDaftar" class="space-y-2"></div>
         </div>
       </section>
 
-      <section class="card overflow-hidden">
+      <section id="cekDetail" class="card hidden">
         <div class="card-header">
           <div>
-            <h3 class="section-title">Preview RAB</h3>
-            <p class="section-desc">Dikelompokkan per kategori.</p>
-          </div>
-          <div class="grid grid-cols-3 gap-2 sm:flex">
-            <button id="btnHapusDraft" type="button" class="btn btn-sm btn-danger-soft">Reset Draft</button>
-            <button id="btnExportExcel" type="button" class="btn btn-sm btn-secondary">Export Excel</button>
-            <button id="btnSimpanRAB" type="button" class="btn btn-sm btn-primary">Ajukan ke DB</button>
+            <h3 id="cekJudul" class="section-title"></h3>
+            <p id="cekInfo" class="section-desc"></p>
           </div>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full min-w-[560px] text-xs">
-            <thead class="bg-slate-50 font-bold text-slate-500 uppercase dark:bg-slate-950/40 dark:text-slate-400">
-              <tr>
-                <th class="p-3 text-left">No</th>
-                <th class="p-3 text-left">Item</th>
-                <th class="p-3 text-right">Vol</th>
-                <th class="p-3 text-left">Sat</th>
-                <th class="p-3 text-right">Harga Satuan</th>
-                <th class="p-3 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody id="previewTableBody" class="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">Tambahkan kategori dan item untuk melihat preview.</td></tr>
-            </tbody>
-            <tfoot id="previewTableFoot" class="hidden">
-              <tr class="border-t-2 border-emerald-400 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/10">
-                <td colspan="5" class="p-3 text-right text-xs font-extrabold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">Total Keseluruhan</td>
-                <td id="previewTotalFoot" class="p-3 text-right text-sm font-extrabold text-emerald-700 dark:text-emerald-400">Rp0</td>
-              </tr>
-            </tfoot>
-          </table>
+        <div class="card-body space-y-3">
+          <div id="cekRab"></div>
+          <p id="cekBagi" class="form-hint"></p>
+          <div id="cekTombol" class="grid gap-2 sm:grid-cols-3">
+            <button type="button" id="cekSimpan" class="btn btn-secondary">💾 Simpan perubahan</button>
+            <button type="button" id="cekTeruskan" class="btn btn-success">✅ Teruskan ke Ketua</button>
+            <button type="button" id="cekKembali" class="btn btn-warning">↩️ Kembalikan ke pembuat</button>
+          </div>
         </div>
       </section>
     </div>
@@ -181,97 +130,6 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
       </section>
     </div>
 
-    <!-- ===== TAB 3: HISTORY RAB ===== -->
-    <div id="kontenHistory" class="konten-tab hidden space-y-4">
-      <section class="card overflow-hidden">
-        <div class="card-header">
-          <div>
-            <h2 class="section-title">History Pengajuan RAB</h2>
-            <p class="section-desc">Update status setelah mendapat persetujuan offline dari pengurus.</p>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table class="table table-stack">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>Kegiatan</th>
-                <th class="text-center">Item</th>
-                <th class="text-right">Total</th>
-                <th class="text-center">Status</th>
-                <th class="text-center">Disetujui Oleh</th>
-                <th class="text-center">Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="tabelHistoryRAB">
-              <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">Belum ada RAB</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <!-- MODAL DETAIL RAB (HISTORY) -->
-  <div id="modalPreviewRAB" class="modal hidden">
-    <div class="modal-panel sm:max-w-2xl">
-      <div class="modal-header">
-        <h3 class="modal-title">Detail RAB</h3>
-        <button id="btnTutupPreviewRAB" type="button" class="icon-btn-sm" aria-label="Tutup">✕</button>
-      </div>
-      <div id="previewRABHistoryContent" class="modal-body"></div>
-    </div>
-  </div>
-
-  <!-- MODAL UPDATE STATUS RAB -->
-  <div id="modalUpdateStatus" class="modal hidden">
-    <div class="modal-panel">
-      <div class="modal-header">
-        <div>
-          <h3 class="modal-title">Update Status Persetujuan</h3>
-          <p class="section-desc">Isi data setelah mendapat persetujuan secara offline.</p>
-        </div>
-      </div>
-      <input type="hidden" id="updateRowIndex" />
-      <div class="modal-body">
-        <div>
-          <label class="label" for="updateStatus">Status</label>
-          <select id="updateStatus" class="input">
-            <option value="Diajukan">Diajukan</option>
-            <option value="Disetujui">Disetujui</option>
-            <option value="Ditolak">Ditolak</option>
-            <option value="Revisi">Perlu Revisi</option>
-          </select>
-        </div>
-        <div>
-          <label class="label" for="updateDisetujuiOleh">Disetujui Oleh</label>
-          <input type="text" id="updateDisetujuiOleh" placeholder="Nama pengurus" class="input" />
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button id="btnBatalUpdate" type="button" class="btn btn-secondary flex-1">Batal</button>
-        <button id="btnSimpanUpdate" type="button" class="btn btn-primary flex-1">Simpan</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL EDIT KATEGORI -->
-  <div id="modalEditKategori" class="modal hidden">
-    <div class="modal-panel sm:max-w-sm">
-      <div class="modal-header">
-        <h3 class="modal-title">Edit Nama Kategori</h3>
-      </div>
-      <div class="modal-body">
-        <div>
-          <label class="label" for="editKategoriNama">Nama Kategori</label>
-          <input type="text" id="editKategoriNama" placeholder="Nama kategori" class="input" />
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button id="btnBatalEditKategori" type="button" class="btn btn-secondary flex-1">Batal</button>
-        <button id="btnSimpanEditKategori" type="button" class="btn btn-primary flex-1">Simpan</button>
-      </div>
-    </div>
   </div>
 
   <!-- MODAL KONFIRMASI HAPUS -->
@@ -297,7 +155,6 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
   'use strict';
   var API_URL     = document.getElementById('bendaharaDashboard')?.getAttribute('data-api') || '';
   var NAMA_BDH    = document.getElementById('bendaharaDashboard')?.getAttribute('data-nama') || 'Bendahara';
-  var DRAFT_KEY   = 'rab_draft_v3';
 
   // ── helpers ───────────────────────────────────────────────
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -324,456 +181,6 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
       if(el) el.classList.remove('hidden');
     });
   });
-
-  // ══════════════════════════════════════════════════════════
-  //  RAB — STATE
-  // ══════════════════════════════════════════════════════════
-  var rab = { namaKegiatan:'', tanggal:'', kategoris:[], items:[] };
-
-  // ── AUTO-SAVE ─────────────────────────────────────────────
-  var saveTimer = null;
-  function autoSaveDraft(){
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(function(){
-      rab.namaKegiatan = document.getElementById('rabNamaKegiatan')?.value || '';
-      rab.tanggal      = document.getElementById('rabTanggal')?.value || '';
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(rab));
-      var el = document.getElementById('draftStatus');
-      var now = new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
-      if(el) el.textContent = '✓ Tersimpan otomatis pukul ' + now;
-    }, 600);
-  }
-
-  function loadDraft(){
-    var raw = localStorage.getItem(DRAFT_KEY);
-    if(!raw) return false;
-    try {
-      var d = JSON.parse(raw);
-      rab.namaKegiatan = d.namaKegiatan || '';
-      rab.tanggal      = d.tanggal || '';
-      rab.kategoris    = d.kategoris || [];
-      rab.items        = d.items || [];
-      var namaEl = document.getElementById('rabNamaKegiatan');
-      var tglEl  = document.getElementById('rabTanggal');
-      if(namaEl) namaEl.value = rab.namaKegiatan;
-      if(tglEl && rab.tanggal) tglEl.value = rab.tanggal;
-      var el = document.getElementById('draftStatus');
-      var now = new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
-      if(el) el.textContent = '✓ Draft dimuat — terakhir disimpan pukul ' + now;
-      return true;
-    } catch(e){ return false; }
-  }
-
-  function saveDraft(){
-    rab.namaKegiatan = document.getElementById('rabNamaKegiatan')?.value || '';
-    rab.tanggal      = document.getElementById('rabTanggal')?.value || '';
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(rab));
-  }
-
-  // ── RENDER KATEGORI ───────────────────────────────────────
-  function renderKategoris(){
-    var container = document.getElementById('kategoriList');
-    if(!container) return;
-    if(rab.kategoris.length === 0){
-      container.innerHTML = '<p class="py-4 text-center text-xs text-slate-400">Belum ada kategori. Klik "+ Kategori" untuk menambah.</p>';
-      return;
-    }
-    container.innerHTML = rab.kategoris.map(function(k){
-      var count = rab.items.filter(function(it){ return it.kategoriId === k.id; }).length;
-      return '<div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 pl-3 dark:border-slate-800 dark:bg-slate-950/50">' +
-        '<div class="flex min-w-0 items-center gap-2">' +
-          '<span class="size-2 shrink-0 rounded-full bg-amber-400"></span>' +
-          '<span class="truncate text-sm font-semibold text-slate-800 dark:text-slate-200">' + esc(k.nama) + '</span>' +
-          '<span class="badge badge-slate shrink-0">' + count + ' item</span>' +
-        '</div>' +
-        '<div class="flex shrink-0 gap-1.5">' +
-          '<button type="button" onclick="openEditKategori(\'' + k.id + '\')" class="btn btn-sm btn-secondary">Edit</button>' +
-          '<button type="button" onclick="hapusKategori(\'' + k.id + '\')" class="btn btn-sm btn-danger-soft">Hapus</button>' +
-        '</div>' +
-      '</div>';
-    }).join('');
-    renderAllItemDropdowns();
-  }
-
-  // ── TAMBAH KATEGORI ───────────────────────────────────────
-  document.getElementById('btnAddKategori')?.addEventListener('click', function(){
-    var nama = prompt('Nama kategori baru:');
-    if(!nama || !nama.trim()) return;
-    rab.kategoris.push({ id: newId(), nama: nama.trim() });
-    saveDraft(); renderKategoris(); refreshPreview();
-  });
-
-  // ── EDIT KATEGORI ─────────────────────────────────────────
-  var editKatId = null;
-  function openEditKategori(id){
-    editKatId = id;
-    var k = rab.kategoris.find(function(x){ return x.id === id; });
-    if(!k) return;
-    var inp = document.getElementById('editKategoriNama');
-    if(inp) inp.value = k.nama;
-    modal('modalEditKategori', true);
-  }
-  document.getElementById('btnBatalEditKategori')?.addEventListener('click', function(){ modal('modalEditKategori', false); });
-  document.getElementById('btnSimpanEditKategori')?.addEventListener('click', function(){
-    var inp = document.getElementById('editKategoriNama');
-    var nama = inp ? inp.value.trim() : '';
-    if(!nama) return alert('Nama tidak boleh kosong.');
-    var k = rab.kategoris.find(function(x){ return x.id === editKatId; });
-    if(k){ k.nama = nama; saveDraft(); renderKategoris(); refreshPreview(); }
-    modal('modalEditKategori', false);
-  });
-
-  // ── HAPUS KATEGORI ────────────────────────────────────────
-  function hapusKategori(id){
-    var k = rab.kategoris.find(function(x){ return x.id === id; });
-    var count = rab.items.filter(function(it){ return it.kategoriId === id; }).length;
-    var msg = 'Hapus kategori "' + (k ? k.nama : '') + '"?';
-    if(count > 0) msg += '\n\n' + count + ' item dalam kategori ini juga akan dihapus.';
-    bukaModalHapus(msg, function(){
-      rab.kategoris = rab.kategoris.filter(function(x){ return x.id !== id; });
-      rab.items     = rab.items.filter(function(it){ return it.kategoriId !== id; });
-      saveDraft(); renderKategoris(); renderItems(); refreshPreview();
-    });
-  }
-
-  // ── RENDER ITEMS ──────────────────────────────────────────
-  function getKategoriOptions(selectedId){
-    if(rab.kategoris.length === 0) return '<option value="">-- Tambah kategori dulu --</option>';
-    return '<option value="">-- Pilih Kategori --</option>' +
-      rab.kategoris.map(function(k){
-        return '<option value="' + k.id + '"' + (k.id === selectedId ? ' selected' : '') + '>' + esc(k.nama) + '</option>';
-      }).join('');
-  }
-
-  function renderAllItemDropdowns(){
-    document.querySelectorAll('.rab-kategori-select').forEach(function(sel){
-      var itemId = sel.dataset.itemId;
-      var item   = rab.items.find(function(x){ return x.id === itemId; });
-      var curVal = item ? item.kategoriId : '';
-      sel.innerHTML = getKategoriOptions(curVal);
-      sel.value = curVal;
-    });
-  }
-
-  function renderItems(){
-    var container = document.getElementById('rabItemsContainer');
-    if(!container) return;
-    if(rab.items.length === 0){
-      container.innerHTML = '<p class="py-4 text-center text-xs text-slate-400">Belum ada item. Klik "+ Tambah Item" untuk menambah.</p>';
-      calculateTotal(); return;
-    }
-    container.innerHTML = rab.items.map(function(it){
-      return '<div class="grid grid-cols-2 items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-6 dark:border-slate-800 dark:bg-slate-950/50" data-item-id="' + it.id + '">' +
-        '<div class="col-span-2 sm:col-span-2">' +
-          '<label class="label">Kategori</label>' +
-          '<select class="rab-kategori-select input" data-item-id="' + it.id + '" onchange="updateItemField(\'' + it.id + '\',\'kategoriId\',this.value)">' +
-            getKategoriOptions(it.kategoriId) +
-          '</select>' +
-        '</div>' +
-        '<div class="col-span-2 sm:col-span-2">' +
-          '<label class="label">Nama Item</label>' +
-          '<input type="text" value="' + esc(it.jenis) + '" class="input" placeholder="Pulpen" onchange="updateItemField(\'' + it.id + '\',\'jenis\',this.value)"/>' +
-        '</div>' +
-        '<div>' +
-          '<label class="label">Volume</label>' +
-          '<input type="number" inputmode="decimal" value="' + (it.volume||'') + '" class="input" placeholder="1" min="0" oninput="updateItemField(\'' + it.id + '\',\'volume\',this.value)"/>' +
-        '</div>' +
-        '<div>' +
-          '<label class="label">Satuan</label>' +
-          '<input type="text" value="' + esc(it.satuan) + '" class="input" placeholder="pcs" onchange="updateItemField(\'' + it.id + '\',\'satuan\',this.value)"/>' +
-        '</div>' +
-        '<div class="col-span-2 sm:col-span-2">' +
-          '<label class="label">Harga Satuan (Rp)</label>' +
-          '<input type="number" inputmode="numeric" value="' + (it.harga||'') + '" class="input" placeholder="5000" min="0" oninput="updateItemField(\'' + it.id + '\',\'harga\',this.value)"/>' +
-        '</div>' +
-        '<div class="col-span-2 mt-1 flex items-center justify-between border-t border-slate-200 pt-2 sm:col-span-4 sm:mt-0 sm:border-0 sm:pt-0 dark:border-slate-800">' +
-          '<span class="text-xs text-slate-500 dark:text-slate-400">Subtotal: <b class="text-sm text-emerald-600 dark:text-emerald-400">' + fmt((parseFloat(it.volume)||0)*(parseFloat(it.harga)||0)) + '</b></span>' +
-          '<button type="button" onclick="hapusItem(\'' + it.id + '\')" class="btn btn-sm btn-danger-soft">Hapus Item</button>' +
-        '</div>' +
-      '</div>';
-    }).join('');
-    calculateTotal();
-  }
-
-  function updateItemField(id, field, value){
-    var item = rab.items.find(function(x){ return x.id === id; });
-    if(!item) return;
-    item[field] = value;
-    var row = document.querySelector('[data-item-id="' + id + '"]');
-    if(row){
-      var sub = row.querySelector('span b');
-      if(sub) sub.textContent = fmt((parseFloat(item.volume)||0)*(parseFloat(item.harga)||0));
-    }
-    saveDraft(); calculateTotal(); refreshPreview();
-  }
-
-  function hapusItem(id){
-    rab.items = rab.items.filter(function(x){ return x.id !== id; });
-    saveDraft(); renderItems(); renderKategoris(); refreshPreview();
-  }
-
-  document.getElementById('btnAddItem')?.addEventListener('click', function(){
-    rab.items.push({ id: newId(), kategoriId:'', jenis:'', volume:'', satuan:'', harga:'' });
-    saveDraft(); renderItems(); renderKategoris();
-  });
-
-  // ── CALCULATE TOTAL ───────────────────────────────────────
-  function calculateTotal(){
-    var grand = rab.items.reduce(function(s,it){
-      return s + (parseFloat(it.volume)||0)*(parseFloat(it.harga)||0);
-    }, 0);
-    var el = document.getElementById('rabTotalKeseluruhan');
-    if(el) el.textContent = fmt(grand);
-  }
-
-  // ── PREVIEW (dikelompokkan per kategori) ──────────────────
-  function refreshPreview(){
-    var tbody = document.getElementById('previewTableBody');
-    var tfoot = document.getElementById('previewTableFoot');
-    var footTotal = document.getElementById('previewTotalFoot');
-    if(!tbody) return;
-
-    if(rab.items.length === 0){
-      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">Belum ada item.</td></tr>';
-      if(tfoot) tfoot.classList.add('hidden');
-      return;
-    }
-
-    var rows = '';
-    var grand = 0;
-    var no = 0;
-    var subtotalPerKat = [];
-
-    var grouped = {};
-    var uncategorized = [];
-    rab.items.forEach(function(it){
-      if(it.kategoriId){
-        if(!grouped[it.kategoriId]) grouped[it.kategoriId] = [];
-        grouped[it.kategoriId].push(it);
-      } else {
-        uncategorized.push(it);
-      }
-    });
-
-    rab.kategoris.forEach(function(k){
-      var kItems = grouped[k.id] || [];
-      if(kItems.length === 0) return;
-      rows += '<tr class="bg-amber-50 dark:bg-amber-500/10">' +
-        '<td colspan="6" class="p-2 px-3 text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">▸ ' + esc(k.nama) + '</td>' +
-      '</tr>';
-      var subTotal = 0;
-      kItems.forEach(function(it){
-        no++;
-        var total = (parseFloat(it.volume)||0)*(parseFloat(it.harga)||0);
-        grand += total; subTotal += total;
-        rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
-          '<td class="p-3 pl-5 text-slate-400">' + no + '</td>' +
-          '<td class="p-3 font-medium">' + esc(it.jenis||'-') + '</td>' +
-          '<td class="p-3 text-right">' + (it.volume||0) + '</td>' +
-          '<td class="p-3">' + esc(it.satuan||'-') + '</td>' +
-          '<td class="p-3 text-right">' + fmt(it.harga) + '</td>' +
-          '<td class="p-3 text-right font-semibold">' + fmt(total) + '</td>' +
-        '</tr>';
-      });
-      rows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
-        '<td colspan="5" class="p-2 px-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal ' + esc(k.nama) + '</td>' +
-        '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(subTotal) + '</td>' +
-      '</tr>';
-      subtotalPerKat.push({ nama: k.nama, sub: subTotal });
-    });
-
-    var uncSub = 0;
-    if(uncategorized.length > 0){
-      rows += '<tr class="bg-slate-100 dark:bg-slate-800/60">' +
-        '<td colspan="6" class="p-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">▸ Lain-lain (belum ada kategori)</td>' +
-      '</tr>';
-      uncategorized.forEach(function(it){
-        no++;
-        var total = (parseFloat(it.volume)||0)*(parseFloat(it.harga)||0);
-        grand += total; uncSub += total;
-        rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
-          '<td class="p-3 pl-5 text-slate-400">' + no + '</td>' +
-          '<td class="p-3 font-medium">' + esc(it.jenis||'-') + '</td>' +
-          '<td class="p-3 text-right">' + (it.volume||0) + '</td>' +
-          '<td class="p-3">' + esc(it.satuan||'-') + '</td>' +
-          '<td class="p-3 text-right">' + fmt(it.harga) + '</td>' +
-          '<td class="p-3 text-right font-semibold">' + fmt(total) + '</td>' +
-        '</tr>';
-      });
-      rows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
-        '<td colspan="5" class="p-2 px-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal Lain-lain</td>' +
-        '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(uncSub) + '</td>' +
-      '</tr>';
-      subtotalPerKat.push({ nama: 'Lain-lain', sub: uncSub });
-    }
-
-    tbody.innerHTML = rows;
-
-    if(tfoot){
-      tfoot.classList.remove('hidden');
-      var existingRecap = tfoot.querySelectorAll('tr.recap-row');
-      existingRecap.forEach(function(r){ r.remove(); });
-
-      var grandTotalRow = tfoot.querySelector('tr:last-child');
-      if(subtotalPerKat.length > 1){
-        var headerRow = document.createElement('tr');
-        headerRow.className = 'recap-row bg-slate-100 dark:bg-slate-800/60';
-        headerRow.innerHTML = '<td colspan="6" class="p-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800">▸ Rekapitulasi Subtotal</td>';
-        tfoot.insertBefore(headerRow, grandTotalRow);
-
-        subtotalPerKat.forEach(function(s){
-          var tr = document.createElement('tr');
-          tr.className = 'recap-row bg-slate-50 dark:bg-slate-800/40';
-          tr.innerHTML =
-            '<td colspan="5" class="p-2 px-3 text-right text-[10px] text-slate-600 dark:text-slate-400 font-semibold">' + esc(s.nama) + '</td>' +
-            '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(s.sub) + '</td>';
-          tfoot.insertBefore(tr, grandTotalRow);
-        });
-      }
-
-      if(footTotal) footTotal.textContent = fmt(grand);
-    }
-  }
-
-  // ── RESET DRAFT ───────────────────────────────────────────
-  document.getElementById('btnHapusDraft')?.addEventListener('click', function(){
-    bukaModalHapus('Reset semua data RAB (kategori + item)? Tidak bisa dibatalkan.', function(){
-      rab = { namaKegiatan:'', tanggal:'', kategoris:[], items:[] };
-      localStorage.removeItem(DRAFT_KEY);
-      var namaEl = document.getElementById('rabNamaKegiatan');
-      var tglEl  = document.getElementById('rabTanggal');
-      if(namaEl) namaEl.value = '';
-      if(tglEl)  tglEl.valueAsDate = new Date();
-      var el = document.getElementById('draftStatus');
-      if(el) el.textContent = 'Draft dihapus.';
-      renderKategoris(); renderItems(); refreshPreview();
-    });
-  });
-
-  // ── EXPORT EXCEL RAB (ter-kategorisasi) ───────────────────
-  document.getElementById('btnExportExcel')?.addEventListener('click', function(){
-    var nama = document.getElementById('rabNamaKegiatan')?.value || 'RAB';
-    var tgl  = document.getElementById('rabTanggal')?.value || '';
-    if(rab.items.length === 0) return alert('Belum ada item.');
-
-    var data = [];
-    data.push(['RENCANA ANGGARAN BIAYA (RAB)']);
-    data.push(['Kegiatan : ' + nama]);
-    data.push(['Tanggal  : ' + tgl]);
-    data.push([]);
-    data.push(['No.','Nama Item','Volume','Satuan','Harga Satuan (Rp)','Total (Rp)']);
-
-    var grand = 0;
-    var no = 0;
-    var subtotalPerKat = [];
-
-    rab.kategoris.forEach(function(k){
-      var kItems = rab.items.filter(function(it){ return it.kategoriId === k.id; });
-      if(kItems.length === 0) return;
-      data.push(['','--- ' + k.nama.toUpperCase() + ' ---','','','','']);
-      var sub = 0;
-      kItems.forEach(function(it){
-        no++;
-        var total = (parseFloat(it.volume)||0)*(parseFloat(it.harga)||0);
-        grand += total; sub += total;
-        data.push([no, it.jenis||'-', parseFloat(it.volume)||0, it.satuan||'-', parseFloat(it.harga)||0, total]);
-      });
-      data.push(['','','','','Subtotal ' + k.nama, sub]);
-      data.push([]);
-      subtotalPerKat.push({ nama: k.nama, sub: sub });
-    });
-
-    var unc = rab.items.filter(function(it){ return !it.kategoriId; });
-    if(unc.length > 0){
-      data.push(['','--- LAIN-LAIN ---','','','','']);
-      var uncSub = 0;
-      unc.forEach(function(it){
-        no++;
-        var total = (parseFloat(it.volume)||0)*(parseFloat(it.harga)||0);
-        grand += total; uncSub += total;
-        data.push([no, it.jenis||'-', parseFloat(it.volume)||0, it.satuan||'-', parseFloat(it.harga)||0, total]);
-      });
-      data.push(['','','','','Subtotal Lain-lain', uncSub]);
-      data.push([]);
-      subtotalPerKat.push({ nama: 'Lain-lain', sub: uncSub });
-    }
-
-    if(subtotalPerKat.length > 1){
-      data.push(['','REKAPITULASI SUBTOTAL','','','','']);
-      subtotalPerKat.forEach(function(s){
-        data.push(['','  ' + s.nama,'','','', s.sub]);
-      });
-      data.push([]);
-    }
-
-    data.push(['','','','','TOTAL KESELURUHAN', grand]);
-
-    var ws = XLSX.utils.aoa_to_sheet(data);
-    var wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'RAB');
-    ws['!cols'] = [{wch:5},{wch:30},{wch:8},{wch:10},{wch:20},{wch:18}];
-    XLSX.writeFile(wb, 'RAB_' + nama.replace(/[^a-z0-9]/gi,'_') + '_' + tgl + '.xlsx');
-  });
-
-  // ── AJUKAN KE DATABASE ────────────────────────────────────
-  document.getElementById('btnSimpanRAB')?.addEventListener('click', async function(){
-    var nama = document.getElementById('rabNamaKegiatan')?.value || '';
-    var tgl  = document.getElementById('rabTanggal')?.value || '';
-    if(!nama) return alert('Isi nama kegiatan terlebih dahulu.');
-    if(rab.items.length === 0) return alert('Tambahkan minimal 1 item.');
-    if(!confirm('Ajukan RAB "' + nama + '" ke database?\n\nSetelah diajukan, form akan dikosongkan otomatis.')) return;
-
-    var ok = 0;
-    for(var i=0; i<rab.items.length; i++){
-      var it = rab.items[i];
-      var k  = rab.kategoris.find(function(x){ return x.id === it.kategoriId; });
-      var payload = new URLSearchParams({
-        action:'tambah_rab', tanggal:tgl, nama_kegiatan:nama,
-        no_item: String(i+1),
-        jenis_pengeluaran: (k ? k.nama : 'Lain-lain') + ' - ' + (it.jenis||''),
-        volume: it.volume||'0', satuan: it.satuan||'',
-        harga_satuan: it.harga||'0',
-        total: String((parseFloat(it.volume)||0)*(parseFloat(it.harga)||0)),
-        input_oleh: NAMA_BDH
-      });
-      try { await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:payload.toString()}); ok++; }
-      catch(e){ console.error(e); }
-    }
-
-    if(ok > 0){
-      alert(ok + ' item berhasil diajukan! Form dikosongkan untuk pengajuan baru.');
-      rab = { namaKegiatan:'', tanggal:'', kategoris:[], items:[] };
-      localStorage.removeItem(DRAFT_KEY);
-      var namaEl = document.getElementById('rabNamaKegiatan');
-      var tglEl2 = document.getElementById('rabTanggal');
-      if(namaEl) namaEl.value = '';
-      if(tglEl2) tglEl2.valueAsDate = new Date();
-      var el = document.getElementById('draftStatus');
-      if(el) el.textContent = '✓ RAB berhasil diajukan. Form bersih untuk kegiatan baru.';
-      renderKategoris(); renderItems(); refreshPreview();
-    } else {
-      alert('Gagal mengajukan, coba lagi.');
-    }
-
-    loadHistoryRAB();
-  });
-
-  // ── INISIALISASI RAB ──────────────────────────────────────
-  (function initRAB(){
-    var tglEl = document.getElementById('rabTanggal');
-    if(tglEl) tglEl.valueAsDate = new Date();
-
-    var loaded = loadDraft();
-    if(!loaded){
-      // Draft kosong, biarkan form bersih
-    }
-
-    if(tglEl && !tglEl.value) tglEl.valueAsDate = new Date();
-
-    renderKategoris();
-    renderItems();
-    refreshPreview();
-  })();
 
   // ══════════════════════════════════════════════════════════
   //  KEUANGAN
@@ -963,369 +370,6 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
   });
 
   // ══════════════════════════════════════════════════════════
-  //  HISTORY RAB
-  // ══════════════════════════════════════════════════════════
-  var rabHistoryCache = {};
-
-async function loadHistoryRAB(){
-  var tbody = document.getElementById('tabelHistoryRAB');
-  if(tbody) tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">Memuat data...</td></tr>';
-  try{
-    var res = await fetch(API_URL);
-    var data = await res.json();
-
-    var rabRaw = [];
-    if(data.rab && Array.isArray(data.rab.data)) rabRaw = data.rab.data;
-    else if(Array.isArray(data.rab)) rabRaw = data.rab;
-    var rabData = rabRaw;
-
-    if(!tbody) return;
-    if(rabData.length===0){
-      tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">Belum ada RAB</td></tr>';
-      return;
-    }
-
-    rabHistoryCache = {};
-    rabData.forEach(function(item){
-      var tgl  = item.Tanggal        || '';
-      var keg  = item.Nama_Kegiatan  || '-';
-      var row  = item.Row            || '';
-      var stat = item.Status         || 'Diajukan';
-      var dis  = item.Disetujui_Oleh || '-';
-      var tot  = parseFloat(item.Total) || 0;
-
-      // 🔥 PARSE "Kategori - Nama Item" jadi terpisah
-      var jenisFull = item.Jenis_Pengeluaran || '-';
-      var separatorIdx = jenisFull.indexOf(' - ');
-      var kategori = 'Lain-lain';
-      var namaItem = jenisFull;
-      if (separatorIdx > 0) {
-        kategori = jenisFull.substring(0, separatorIdx);
-        namaItem = jenisFull.substring(separatorIdx + 3);
-      }
-
-      var key = tgl + '||' + keg;
-      if(!rabHistoryCache[key]){
-        rabHistoryCache[key] = {
-          key: key,
-          row_index: row,
-          tanggal: tgl,
-          kegiatan: keg,
-          total: 0,
-          status: stat,
-          disetujui: dis,
-          items: [],
-          kategoris: [] // 🔥 simpan urutan kategori
-        };
-      }
-      rabHistoryCache[key].total += tot;
-      rabHistoryCache[key].items.push({
-        no:        item.No_Item || rabHistoryCache[key].items.length + 1,
-        kategori:  kategori,       // 🔥 BARU
-        jenis:     namaItem,       // 🔥 sekarang cuma nama item
-        jenisFull: jenisFull,
-        volume:    item.Volume || '-',
-        satuan:    item.Satuan || '-',
-        harga:     parseFloat(item.Harga_Satuan) || 0,
-        total:     tot
-      });
-      // Track urutan kategori (preserve order)
-      if (rabHistoryCache[key].kategoris.indexOf(kategori) === -1) {
-        rabHistoryCache[key].kategoris.push(kategori);
-      }
-    });
-
-    var entries = Object.values(rabHistoryCache);
-    tbody.innerHTML = entries.map(function(item){
-      var sc = 'badge-slate';
-      if(item.status==='Disetujui') sc='badge-emerald';
-      else if(item.status==='Ditolak') sc='badge-rose';
-      else if(item.status==='Revisi') sc='badge-amber';
-      var dis    = item.disetujui.replace(/'/g,"\\'");
-      var sta    = item.status.replace(/'/g,"\\'");
-      var keyEsc = item.key.replace(/'/g,"\\'").replace(/"/g,'\\"');
-      
-      var tglStr = '-';
-      try { if(item.tanggal) tglStr = new Date(item.tanggal).toLocaleDateString('id-ID'); } catch(e){ tglStr = item.tanggal; }
-      
-      return '<tr class="text-sm">' +
-        '<td data-label="Tanggal" class="whitespace-nowrap text-slate-500 dark:text-slate-400">' + tglStr + '</td>' +
-        '<td data-label="Kegiatan" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + esc(item.kegiatan) + '</td>' +
-        '<td data-label="Item" class="text-slate-500 sm:text-center dark:text-slate-400">' + item.items.length + ' item</td>' +
-        '<td data-label="Total" class="text-right font-bold whitespace-nowrap text-slate-900 dark:text-white">' + fmt(item.total) + '</td>' +
-        '<td data-label="Status" class="sm:text-center"><span class="badge ' + sc + '">' + item.status + '</span></td>' +
-        '<td data-label="Disetujui Oleh" class="sm:text-center">' + esc(item.disetujui) + '</td>' +
-        '<td data-label="Aksi">' +
-          '<div class="flex flex-wrap justify-end gap-1.5 sm:justify-center">' +
-            '<button type="button" onclick="previewRABHistory(\'' + keyEsc + '\')" class="btn btn-sm btn-secondary">Lihat</button>' +
-            '<button type="button" onclick="downloadRABHistory(\'' + keyEsc + '\')" class="btn btn-sm btn-secondary">Excel</button>' +
-            '<button type="button" onclick="openModalUpdate(' + (item.row_index || 0) + ',\'' + sta + '\',\'' + dis + '\')" class="btn btn-sm btn-primary">Status</button>' +
-          '</div>' +
-        '</td>' +
-      '</tr>';
-    }).join('');
-  } catch(e){
-    console.error('[RAB] Error:', e);
-    if(tbody) tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-sm font-semibold text-rose-500">Gagal memuat data.</td></tr>';
-  }
-}
-
-  // ── PREVIEW RAB HISTORY (DETAIL LENGKAP) ──────────────────
- // ── PREVIEW RAB HISTORY (DETAIL TER-KATEGORI, SAMA KAYAK AWAL) ──
-function previewRABHistory(key){
-  var entry = rabHistoryCache[key];
-  if(!entry) return;
-
-  var sc = 'badge-slate';
-  if(entry.status==='Disetujui') sc='badge-emerald';
-  else if(entry.status==='Ditolak') sc='badge-rose';
-  else if(entry.status==='Revisi') sc='badge-amber';
-
-  // 🔥 Group items by kategori (preserve urutan kategori)
-  var grouped = {};
-  var uncategorized = [];
-  entry.items.forEach(function(it){
-    if(it.kategori && it.kategori !== 'Lain-lain'){
-      if(!grouped[it.kategori]) grouped[it.kategori] = [];
-      grouped[it.kategori].push(it);
-    } else {
-      uncategorized.push(it);
-    }
-  });
-
-  var rows = '';
-  var grand = 0;
-  var no = 0;
-  var subtotalPerKat = [];
-
-  // Render per kategori sesuai urutan
-  entry.kategoris.forEach(function(katNama){
-    if(katNama === 'Lain-lain') return; // handle di bawah
-    var kItems = grouped[katNama] || [];
-    if(kItems.length === 0) return;
-
-    // Header kategori
-    rows += '<tr class="bg-amber-50 dark:bg-amber-500/10">' +
-      '<td colspan="6" class="p-2 px-3 text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">▸ ' + esc(katNama) + '</td>' +
-    '</tr>';
-
-    var subTotal = 0;
-    kItems.forEach(function(it){
-      no++;
-      grand += it.total;
-      subTotal += it.total;
-      rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
-        '<td class="p-2 pl-5 text-slate-400">' + no + '</td>' +
-        '<td class="p-2 font-medium">' + esc(it.jenis) + '</td>' +
-        '<td class="p-2 text-right">' + (it.volume||'-') + '</td>' +
-        '<td class="p-2">' + esc(it.satuan||'-') + '</td>' +
-        '<td class="p-2 text-right">' + (it.harga > 0 ? fmt(it.harga) : '-') + '</td>' +
-        '<td class="p-2 text-right font-semibold">' + fmt(it.total) + '</td>' +
-      '</tr>';
-    });
-
-    // Subtotal kategori
-    rows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
-      '<td colspan="5" class="p-2 px-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal ' + esc(katNama) + '</td>' +
-      '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(subTotal) + '</td>' +
-    '</tr>';
-    subtotalPerKat.push({ nama: katNama, sub: subTotal });
-  });
-
-  // Item tanpa kategori
-  if(uncategorized.length > 0){
-    rows += '<tr class="bg-slate-100 dark:bg-slate-800/60">' +
-      '<td colspan="6" class="p-2 px-3 text-xs font-bold text-slate-500 uppercase tracking-wider">▸ Lain-lain</td>' +
-    '</tr>';
-    var uncSub = 0;
-    uncategorized.forEach(function(it){
-      no++;
-      grand += it.total;
-      uncSub += it.total;
-      rows += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
-        '<td class="p-2 pl-5 text-slate-400">' + no + '</td>' +
-        '<td class="p-2 font-medium">' + esc(it.jenis || it.jenisFull) + '</td>' +
-        '<td class="p-2 text-right">' + (it.volume||'-') + '</td>' +
-        '<td class="p-2">' + esc(it.satuan||'-') + '</td>' +
-        '<td class="p-2 text-right">' + (it.harga > 0 ? fmt(it.harga) : '-') + '</td>' +
-        '<td class="p-2 text-right font-semibold">' + fmt(it.total) + '</td>' +
-      '</tr>';
-    });
-    rows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
-      '<td colspan="5" class="p-2 px-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal Lain-lain</td>' +
-      '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(uncSub) + '</td>' +
-    '</tr>';
-    subtotalPerKat.push({ nama: 'Lain-lain', sub: uncSub });
-  }
-
-  // Rekapitulasi subtotal (jika >1 kategori)
-  var recapRows = '';
-  if(subtotalPerKat.length > 1){
-    recapRows = '<tr class="bg-slate-100 dark:bg-slate-800/60">' +
-      '<td colspan="6" class="p-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800">▸ Rekapitulasi Subtotal</td>' +
-    '</tr>';
-    subtotalPerKat.forEach(function(s){
-      recapRows += '<tr class="bg-slate-50 dark:bg-slate-800/40">' +
-        '<td colspan="5" class="p-2 px-3 text-right text-[10px] text-slate-600 dark:text-slate-400 font-semibold">' + esc(s.nama) + '</td>' +
-        '<td class="p-2 px-3 text-right text-xs font-bold text-slate-700 dark:text-slate-300">' + fmt(s.sub) + '</td>' +
-      '</tr>';
-    });
-  }
-
-  var tglStr = '-';
-  try { if(entry.tanggal) tglStr = new Date(entry.tanggal).toLocaleDateString('id-ID', {day:'numeric',month:'long',year:'numeric'}); } catch(e){ tglStr = entry.tanggal; }
-
-  var previewEl = document.getElementById('previewRABHistoryContent');
-  if(previewEl) previewEl.innerHTML =
-    '<div>' +
-      '<div class="text-base font-bold text-slate-900 dark:text-white">' + esc(entry.kegiatan) + '</div>' +
-      '<div class="mt-1 flex flex-wrap items-center gap-2">' +
-        '<span class="text-xs text-slate-500 dark:text-slate-400">' + tglStr + '</span>' +
-        '<span class="badge ' + sc + '">' + entry.status + '</span>' +
-        (entry.disetujui !== '-' ? '<span class="text-xs text-slate-400">✓ Disetujui: <b>' + esc(entry.disetujui) + '</b></span>' : '') +
-      '</div>' +
-    '</div>' +
-    '<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">' +
-      '<table class="w-full min-w-[480px] text-xs">' +
-        '<thead class="bg-slate-50 font-bold text-slate-500 uppercase dark:bg-slate-800/60 dark:text-slate-400">' +
-          '<tr>' +
-            '<th class="p-2 text-left">No</th>' +
-            '<th class="p-2 text-left">Nama Item</th>' +
-            '<th class="p-2 text-right">Vol</th>' +
-            '<th class="p-2 text-left">Sat</th>' +
-            '<th class="p-2 text-right">Harga Satuan</th>' +
-            '<th class="p-2 text-right">Total</th>' +
-          '</tr>' +
-        '</thead>' +
-        '<tbody class="divide-y divide-slate-100 dark:divide-slate-800">' + rows + '</tbody>' +
-        '<tfoot>' +
-          recapRows +
-          '<tr class="border-t-2 border-emerald-400 bg-emerald-50 font-bold dark:border-emerald-500/40 dark:bg-emerald-500/10">' +
-            '<td colspan="5" class="p-2 text-right text-xs tracking-wider text-slate-600 uppercase dark:text-slate-400">Total Keseluruhan</td>' +
-            '<td class="p-2 text-right text-emerald-700 dark:text-emerald-400">' + fmt(grand) + '</td>' +
-          '</tr>' +
-        '</tfoot>' +
-      '</table>' +
-    '</div>' +
-    '<button type="button" onclick="downloadRABHistory(\'' + key.replace(/'/g,"\\'") + '\')" class="btn btn-primary btn-block">📊 Download Excel</button>';
-
-  modal('modalPreviewRAB', true);
-}
-
-  // ── DOWNLOAD EXCEL DARI HISTORY ───────────────────────────
-// ── DOWNLOAD EXCEL DARI HISTORY (TER-KATEGORI, SAMA KAYAK AWAL) ──
-function downloadRABHistory(key){
-  var entry = rabHistoryCache[key];
-  if(!entry || entry.items.length===0) return alert('Data tidak tersedia.');
-
-  var data = [];
-  data.push(['RENCANA ANGGARAN BIAYA (RAB)']);
-  data.push(['Kegiatan : ' + entry.kegiatan]);
-  var tglStr = '-';
-  try { if(entry.tanggal) tglStr = new Date(entry.tanggal).toLocaleDateString('id-ID'); } catch(e){ tglStr = entry.tanggal; }
-  data.push(['Tanggal  : ' + tglStr]);
-  data.push(['Status   : ' + entry.status]);
-  if(entry.disetujui !== '-') data.push(['Disetujui oleh : ' + entry.disetujui]);
-  data.push([]);
-  data.push(['No.','Nama Item','Volume','Satuan','Harga Satuan (Rp)','Total (Rp)']);
-
-  // 🔥 Group by kategori
-  var grouped = {};
-  var uncategorized = [];
-  entry.items.forEach(function(it){
-    if(it.kategori && it.kategori !== 'Lain-lain'){
-      if(!grouped[it.kategori]) grouped[it.kategori] = [];
-      grouped[it.kategori].push(it);
-    } else {
-      uncategorized.push(it);
-    }
-  });
-
-  var grand = 0;
-  var no = 0;
-  var subtotalPerKat = [];
-
-  // Render per kategori sesuai urutan
-  entry.kategoris.forEach(function(katNama){
-    if(katNama === 'Lain-lain') return;
-    var kItems = grouped[katNama] || [];
-    if(kItems.length === 0) return;
-
-    data.push(['','--- ' + katNama.toUpperCase() + ' ---','','','','']);
-    var sub = 0;
-    kItems.forEach(function(it){
-      no++;
-      grand += it.total;
-      sub += it.total;
-      data.push([no, it.jenis||'-', it.volume||'-', it.satuan||'-', it.harga||0, it.total||0]);
-    });
-    data.push(['','','','','Subtotal ' + katNama, sub]);
-    data.push([]);
-    subtotalPerKat.push({ nama: katNama, sub: sub });
-  });
-
-  // Item tanpa kategori
-  if(uncategorized.length > 0){
-    data.push(['','--- LAIN-LAIN ---','','','','']);
-    var uncSub = 0;
-    uncategorized.forEach(function(it){
-      no++;
-      grand += it.total;
-      uncSub += it.total;
-      data.push([no, it.jenis || it.jenisFull || '-', it.volume||'-', it.satuan||'-', it.harga||0, it.total||0]);
-    });
-    data.push(['','','','','Subtotal Lain-lain', uncSub]);
-    data.push([]);
-    subtotalPerKat.push({ nama: 'Lain-lain', sub: uncSub });
-  }
-
-  // Rekapitulasi subtotal
-  if(subtotalPerKat.length > 1){
-    data.push(['','REKAPITULASI SUBTOTAL','','','','']);
-    subtotalPerKat.forEach(function(s){
-      data.push(['','  ' + s.nama,'','','', s.sub]);
-    });
-    data.push([]);
-  }
-
-  data.push(['','','','','TOTAL KESELURUHAN', grand]);
-
-  var ws = XLSX.utils.aoa_to_sheet(data);
-  var wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'RAB');
-  ws['!cols'] = [{wch:5},{wch:35},{wch:8},{wch:10},{wch:20},{wch:18}];
-  var filename = 'RAB_' + entry.kegiatan.replace(/[^a-z0-9]/gi,'_') + '_' + (entry.tanggal || '') + '.xlsx';
-  XLSX.writeFile(wb, filename);
-}
-
-  document.getElementById('btnTutupPreviewRAB')?.addEventListener('click', function(){ modal('modalPreviewRAB', false); });
-  document.getElementById('modalPreviewRAB')?.addEventListener('click', function(e){ if(e.target===this) modal('modalPreviewRAB', false); });
-
-  var modalStatus = document.getElementById('modalUpdateStatus');
-  function openModalUpdate(rowIndex, status, disetujui){
-    var rowEl = document.getElementById('updateRowIndex');
-    var statEl = document.getElementById('updateStatus');
-    var disEl  = document.getElementById('updateDisetujuiOleh');
-    if(rowEl)  rowEl.value  = rowIndex;
-    if(statEl) statEl.value = status;
-    if(disEl)  disEl.value  = disetujui==='-' ? '' : disetujui;
-    modal('modalUpdateStatus', true);
-  }
-  document.getElementById('btnBatalUpdate')?.addEventListener('click', function(){ modal('modalUpdateStatus', false); });
-  document.getElementById('btnSimpanUpdate')?.addEventListener('click', async function(){
-    var rowIndex  = document.getElementById('updateRowIndex')?.value||'';
-    var status    = document.getElementById('updateStatus')?.value||'';
-    var disetujui = document.getElementById('updateDisetujuiOleh')?.value||'';
-    var payload = new URLSearchParams({action:'update_persetujuan_rab', row_index:rowIndex, status:status, disetujui_oleh:disetujui});
-    try{
-      await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:payload.toString()});
-      alert('Status diperbarui.');
-      modal('modalUpdateStatus', false);
-      loadHistoryRAB();
-    } catch(e){ alert('Gagal.'); }
-  });
-
-  // ══════════════════════════════════════════════════════════
   //  MODAL HAPUS UNIVERSAL
   // ══════════════════════════════════════════════════════════
   var hapusCb = null;
@@ -1343,20 +387,170 @@ function downloadRABHistory(key){
   });
 
   // expose globals
-  window.openModalUpdate     = openModalUpdate;
-  window.calculateTotal      = calculateTotal;
-  window.hapusItem           = hapusItem;
   window.editTransaksi       = editTransaksi;
   window.hapusTransaksi      = hapusTransaksi;
-  window.openEditKategori    = openEditKategori;
-  window.hapusKategori       = hapusKategori;
-  window.updateItemField     = updateItemField;
-  window.autoSaveDraft       = autoSaveDraft;
-  window.previewRABHistory   = previewRABHistory;
-  window.downloadRABHistory  = downloadRABHistory;
 
   // initial load
-  loadHistoryRAB();
   loadKeuangan();
+  </script>
+
+  <script>
+    import { editorRab, rapikanRab, rp, totalRab, type KategoriRab } from '../../lib/rab';
+
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
+    const boleh = !!$('#kontenCek').dataset.bendahara;
+    const STATUS: Record<string, [string, string]> = {
+      Menunggu: ['badge-amber', 'Perlu dicek'],
+      Diperiksa: ['badge-indigo', 'Menunggu ACC Ketua'],
+      Disetujui: ['badge-emerald', 'Disetujui'],
+      Revisi: ['badge-violet', 'Dikembalikan'],
+      Ditolak: ['badge-rose', 'Ditolak'],
+    };
+    let buka: { id: string; versi: string; status: string; judul: string } | null = null;
+    let rab: KategoriRab[] = [];
+    let berubah = false;
+
+    function pesan(ok: boolean, teks: string) {
+      const el = $('#cekPesan');
+      el.textContent = teks;
+      el.classList.remove('hidden', 'alert-error', 'alert-success');
+      el.classList.add(ok ? 'alert-success' : 'alert-error');
+      el.scrollIntoView({ block: 'nearest' });
+    }
+    async function api(aksi: string, isi: Record<string, string> = {}): Promise<any> {
+      try {
+        const res = await fetch('/api/proposal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ aksi, ...isi }),
+        });
+        if (res.status === 401) {
+          localStorage.removeItem('mm_login_data');
+          sessionStorage.removeItem('mm_login_data');
+          location.href = '/';
+          return null;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          pesan(false, data.pesan || 'Gagal. Coba lagi.');
+          return null;
+        }
+        return data;
+      } catch {
+        pesan(false, 'Gagal. Periksa koneksi internet.');
+        return null;
+      }
+    }
+
+    function baris(p: any) {
+      const el = document.createElement('div');
+      el.className = 'surface-muted flex items-center gap-3 p-3 text-sm';
+      const teks = document.createElement('div');
+      teks.className = 'min-w-0 flex-1';
+      const judul = document.createElement('b');
+      judul.className = 'block truncate';
+      judul.textContent = p.Judul;
+      const ket = document.createElement('span');
+      ket.className = 'text-xs text-slate-500 dark:text-slate-400';
+      ket.textContent = [p.Pengaju_Nama, p.Total].filter(Boolean).join(' • ');
+      teks.append(judul, ket);
+      const [warna, label] = STATUS[p.Status] || ['badge-slate', p.Status];
+      const lencana = document.createElement('span');
+      lencana.className = 'badge shrink-0 ' + warna;
+      lencana.textContent = label;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-secondary btn-sm shrink-0';
+      b.textContent = p.Status === 'Menunggu' ? 'Cek' : 'Lihat';
+      b.addEventListener('click', () => pilih(p.ID));
+      el.append(teks, lencana, b);
+      return el;
+    }
+
+    async function muat() {
+      $('#cekDaftar').textContent = 'Memuat…';
+      const h = await api('daftar');
+      if (!h) return void ($('#cekDaftar').textContent = '');
+      if (!h.daftar.length) return void ($('#cekDaftar').textContent = 'Belum ada proposal yang diajukan.');
+      const urut = (s: string) => (s === 'Menunggu' ? 0 : s === 'Diperiksa' ? 1 : 2);
+      $('#cekDaftar').replaceChildren(...[...h.daftar].sort((a, b) => urut(a.Status) - urut(b.Status)).map(baris));
+    }
+
+    async function pilih(id: string) {
+      if (berubah && !confirm('Perubahan RAB yang belum disimpan akan hilang. Lanjut?')) return;
+      const h = await api('ambil', { id });
+      if (!h) return;
+      const p = h.proposal;
+      let data: any;
+      try {
+        data = JSON.parse(p.Data_JSON);
+      } catch {
+        return pesan(false, 'Data proposal rusak.');
+      }
+      $('#cekPesan').classList.add('hidden');
+      buka = { id: p.ID, versi: p.Diubah, status: p.Status, judul: p.Judul };
+      rab = rapikanRab(data.anggaran);
+      berubah = false;
+      $('#cekJudul').textContent = p.Judul;
+      $('#cekInfo').textContent = 'Diajukan oleh ' + p.Pengaju_Nama + (p.Catatan ? ' • Catatan: ' + p.Catatan : '');
+      const pihak = String(data.bagi || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      $('#cekBagi').textContent = pihak.length > 1 ? 'Anggaran dibagi ' + pihak.length + ': ' + pihak.join(', ') : '';
+      editorRab($('#cekRab'), rab, () => (berubah = true));
+      const bisa = boleh && (p.Status === 'Menunggu' || p.Status === 'Diperiksa');
+      if (!bisa) $('#cekRab').querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button').forEach((e) => (e.disabled = true));
+      $('#cekTombol').classList.toggle('hidden', !bisa);
+      $('#cekTeruskan').classList.toggle('hidden', p.Status !== 'Menunggu');
+      $('#cekDetail').classList.remove('hidden');
+      $('#cekDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function simpanRab() {
+      if (!buka) return false;
+      const jumlah = totalRab(rab);
+      const h = await api('rab', { id: buka.id, versi: buka.versi, anggaran: JSON.stringify(rab), total: jumlah ? rp(jumlah) : '' });
+      if (!h) return false;
+      buka.versi = h.diubah;
+      berubah = false;
+      return true;
+    }
+    function tutup() {
+      buka = null;
+      berubah = false;
+      $('#cekDetail').classList.add('hidden');
+    }
+    async function putuskan(keputusan: 'setuju' | 'revisi', catatan: string, berhasil: string) {
+      if (!buka) return;
+      if (berubah && !(await simpanRab())) return;
+      const h = await api('putuskan', { id: buka.id, versi: buka.versi, sebagai: 'bendahara', keputusan, catatan });
+      if (!h) return;
+      tutup();
+      await muat();
+      pesan(true, berhasil);
+    }
+
+    // Tombol dikunci selama proses supaya tidak terkirim dua kali
+    function pasang(id: string, jalan: () => Promise<unknown>) {
+      $<HTMLButtonElement>(id).addEventListener('click', async (e) => {
+        const b = e.currentTarget as HTMLButtonElement;
+        b.disabled = true;
+        await jalan();
+        b.disabled = false;
+      });
+    }
+    pasang('#cekSimpan', async () => {
+      if (await simpanRab()) {
+        await muat();
+        pesan(true, 'Perubahan RAB disimpan. Pembuatnya diberi tahu.');
+      }
+    });
+    pasang('#cekTeruskan', async () => {
+      if (buka && confirm('Teruskan "' + buka.judul + '" ke Ketua Umum?')) await putuskan('setuju', '', 'Diteruskan ke Ketua Umum untuk di-ACC.');
+    });
+    pasang('#cekKembali', async () => {
+      const catatan = prompt('Apa yang perlu diperbaiki pembuatnya?');
+      if (catatan !== null) await putuskan('revisi', catatan, 'Dikembalikan ke pembuat.');
+    });
+    $('#cekMuat').addEventListener('click', muat);
+    muat();
   </script>
 </AppLayout>

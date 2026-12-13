@@ -1,4 +1,4 @@
-// Kirim notifikasi manual oleh pengurus (Admin, Ketua Umum, Wakil Ketua, Sekretaris).
+// Kirim notifikasi manual (Admin, Ketua Umum, Wakil Ketua, Penerobos).
 // Pengirim dicek ulang di server: peran dari Sheets + tiket login
 // (lib/tiket.ts) atau password. { hanyaTiket: true } dipakai halaman login untuk minta tiket.
 import type { APIRoute } from 'astro';
@@ -9,7 +9,7 @@ import { urlSheets } from '../../../lib/sheets';
 
 export const prerender = false;
 
-const BOLEH = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Sekretaris'];
+const BOLEH = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Penerobos'];
 const POLA_ID = /^[A-Za-z]{2,4}\d{1,8}$/;
 
 interface Akun {
@@ -62,9 +62,7 @@ export const POST: APIRoute = async ({ request }) => {
     return balas({ ok: false, pesan: password ? 'Password salah' : 'Sesi habis, masukkan password sekali lagi', butuhPassword: true }, 403);
   }
   const peran = String(pengirim.Role ?? '').split(',').map((r) => r.trim());
-  // Tiket saja boleh untuk Ketua & Bendahara (dipakai halaman proposal)
-  const diizinkan = hanyaTiket ? [...BOLEH, 'Ketua', 'Bendahara'] : BOLEH;
-  if (!peran.some((r) => diizinkan.includes(r))) return balas({ ok: false, pesan: 'Akun ini tidak boleh mengirim notifikasi' }, 403);
+  if (!peran.some((r) => BOLEH.includes(r))) return balas({ ok: false, pesan: 'Akun ini tidak boleh mengirim notifikasi' }, 403);
   const tiketBaru = rahasia ? buatTiket(rahasia, userId, sandi) : '';
   if (hanyaTiket) return balas({ ok: true, tiket: tiketBaru });
   if (!adaKunciFirebase()) return balas({ ok: false, pesan: 'Notifikasi belum diatur di server' }, 503);

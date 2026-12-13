@@ -3,7 +3,7 @@
 //   POST perintah tulis (format sama seperti Apps Script), hanya yang ada di daftar AKSI
 import type { APIRoute } from 'astro';
 import { ambilData, kirimSheets, type Akun, type DataSheets } from '../../lib/sheets';
-import { bacaSesi, idDari, INTI, kelompokDari, pasangSesi, PENGURUS, punya } from '../../lib/sesi';
+import { bacaSesi, idDari, INTI, kelompokDari, pasangSesi, PENEROBOS, PENGURUS, punya } from '../../lib/sesi';
 
 export const prerender = false;
 
@@ -13,7 +13,7 @@ const KOLOM = [
   'Role', 'Status_Anggota', 'Status_Hari_Ini', 'status_hari_ini', 'Total_Hadir', 'total_hadir',
 ];
 
-const SEMUA = [...PENGURUS, 'User'];
+const SEMUA = [...PENGURUS, PENEROBOS, 'User'];
 const KETUA = [...INTI, 'Ketua'];
 const SEKRETARIS = [...INTI, 'Sekretaris'];
 const BENDAHARA = [...INTI, 'Bendahara'];
@@ -108,7 +108,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     // Pengurus tidak boleh dihapus dari panel Ketua
     if (aksi === 'hapus_user_kelompok') {
       const sasaran = data.users.find((u) => idDari(u) === String(isi.user_id ?? '').trim());
-      if (sasaran && punya(sasaran, PENGURUS)) return gagal('Akun pengurus tidak bisa dihapus', 403);
+      if (sasaran && punya(sasaran, [...PENGURUS, PENEROBOS])) return gagal('Akun pengurus tidak bisa dihapus', 403);
     }
     if (aksi === 'ubah_password') {
       if (String(isi.id_user ?? '').trim() !== idDari(akun)) return gagal('Hanya bisa mengubah password akun sendiri', 403);

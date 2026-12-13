@@ -12,6 +12,8 @@ const HARI = 24 * 60 * 60 * 1000;
 /** Admin & pengurus inti: akses semua panel */
 export const INTI = ['Admin', 'Ketua Umum', 'Wakil Ketua'];
 export const PENGURUS = [...INTI, 'Ketua', 'Sekretaris', 'Bendahara'];
+/** Tugas mengingatkan anggota & menghubungi pengajar; tidak ikut mengurus proposal */
+export const PENEROBOS = 'Penerobos';
 
 // Peran bisa rangkap, dipisah koma di kolom Role, mis. "Ketua, Sekretaris"
 export const peranDari = (a: Akun) => String(a.Role || a.role || 'User').split(',').map((r) => r.trim()).filter(Boolean);

@@ -6,7 +6,7 @@ import { jagaHalaman, punya } from '../lib/sesi';
 
 const sesi = await jagaHalaman(Astro.cookies);
 if (sesi instanceof Response) return sesi;
-const bolehKirim = punya(sesi.akun, ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Sekretaris']);
+const bolehKirim = punya(sesi.akun, ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Penerobos']);
 const nama = Astro.url.searchParams.get('nama') || '';
 
 // Hanya ID, nama, dan kelompok yang dikirim ke browser
@@ -65,7 +65,7 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
   <section id="knTanpaAkses" class="card hidden">
     <div class="empty-state">
       <div class="text-3xl">🔒</div>
-      <p class="font-semibold text-slate-600 dark:text-slate-300">Halaman ini khusus Admin, Ketua Umum, Wakil Ketua, dan Sekretaris.</p>
+      <p class="font-semibold text-slate-600 dark:text-slate-300">Halaman ini khusus Admin, Ketua Umum, Wakil Ketua, dan Penerobos.</p>
       <a href="/" class="btn btn-primary mt-2">Ke halaman login</a>
     </div>
   </section>
@@ -142,7 +142,7 @@ const kelompok = [...new Set(anggota.map((a) => a.kelompok).filter(Boolean))].so
 </AppLayout>
 
 <script>
-  const BOLEH = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Sekretaris'];
+  const BOLEH = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Penerobos'];
   let akun: { id?: string; role?: string } | null = null;
   try {
     akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');

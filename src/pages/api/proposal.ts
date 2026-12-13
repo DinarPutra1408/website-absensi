@@ -1,30 +1,20 @@
-// Pengajuan & persetujuan proposal. Data disimpan di sheet "Proposal" lewat Apps Script;
-// pengirim dicek di server (peran dari Sheets + tiket login atau password) seperti kirim notifikasi.
-// Disetujui kalau Ketua Umum DAN Bendahara sudah setuju.
+// Pengajuan & persetujuan proposal (sheet "Proposal" lewat Apps Script). Wajib sudah login.
+// Alur: diajukan (Menunggu) -> diperiksa Bendahara, boleh mengubah RAB saja (Diperiksa)
+//       -> di-ACC Ketua Umum (Disetujui). Bendahara / Ketua Umum bisa mengembalikan (Revisi).
 import type { APIRoute } from 'astro';
-import { adaKunciFirebase, bacaEnv, kirimKeTopik } from '../../lib/fcm';
+import { perintahBerkunci } from '../../lib/berkunci';
+import { adaKunciFirebase, kirimKeTopik } from '../../lib/fcm';
 import { topikUser } from '../../lib/pengingat';
-import { buatTiket, tiketSah } from '../../lib/tiket';
-import { urlSheets } from '../../lib/sheets';
+import { bacaSesi, idDari, PENGURUS, peranDari, punya } from '../../lib/sesi';
+import type { Akun } from '../../lib/sheets';
 
 export const prerender = false;
-
-const PENGURUS = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Ketua', 'Sekretaris', 'Bendahara'];
-
-interface Akun {
-  ID_User?: string;
-  Nama?: string;
-  Password?: unknown;
-  Role?: string;
-}
-
-const peranDari = (u: Akun) => String(u.Role ?? '').split(',').map((r) => r.trim());
 
 function balas(data: object, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, cookies }) => {
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(await request.text());
@@ -32,104 +22,79 @@ export const POST: APIRoute = async ({ request }) => {
     return balas({ ok: false, pesan: 'Format data salah' }, 400);
   }
   const teks = (k: string) => String(body[k] ?? '').trim();
-  const userId = teks('userId');
-  const password = teks('password');
-  const tiket = teks('tiket');
   const aksi = teks('aksi');
-  if (!userId || (!password && !tiket)) return balas({ ok: false, pesan: 'Masukkan password akunmu', butuhPassword: true }, 400);
-
-  const apiUrl = urlSheets();
-  const kunci = bacaEnv('PROPOSAL_SECRET');
-  const rahasia = bacaEnv('CRON_SECRET');
-  if (!kunci) return balas({ ok: false, pesan: 'Persetujuan online belum diatur di server' }, 503);
-
-  let users: Akun[];
-  try {
-    const data = (await (await fetch(apiUrl, { redirect: 'follow' })).json()) as { users?: Akun[] };
-    users = data.users ?? [];
-  } catch {
-    return balas({ ok: false, pesan: 'Gagal memeriksa akun, coba lagi' }, 502);
-  }
-
-  const akun = users.find((u) => String(u.ID_User).trim() === userId);
-  const sandi = String(akun?.Password ?? '').trim();
-  const sah = !!akun && !!sandi && (password ? sandi === password : tiketSah(rahasia, tiket, userId, sandi));
-  if (!akun || !sah) return balas({ ok: false, pesan: password ? 'Password salah' : 'Sesi habis, masukkan password sekali lagi', butuhPassword: true }, 403);
-  const peran = peranDari(akun);
-  if (!peran.some((r) => PENGURUS.includes(r))) return balas({ ok: false, pesan: 'Khusus pengurus' }, 403);
-
-  async function sheets(perintah: string, isi: Record<string, string> = {}): Promise<any> {
-    const res = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: new URLSearchParams({ action: perintah, kunci, ...isi }).toString(),
-      redirect: 'follow',
-    });
-    const t = await res.text();
-    if (t.includes('Perintah tidak dikenal')) return { ok: false, pesan: 'Apps Script belum di-redeploy' };
-    try {
-      return JSON.parse(t);
-    } catch {
-      return { ok: false, pesan: 'Spreadsheet tidak merespons dengan benar' };
-    }
-  }
-
-  // Notifikasi gagal tidak membatalkan pengajuan / keputusan
-  async function beriTahu(ids: string[], judul: string, isi: string) {
-    if (!adaKunciFirebase() || !ids.length) return;
-    try {
-      await kirimKeTopik(ids.map(topikUser), { judul, isi, url: '/proposal', tag: `proposal-${Date.now()}`, ttl: 3 * 24 * 60 * 60 });
-    } catch (e) {
-      console.error('[proposal] notif', (e as Error).message);
-    }
-  }
-
-  const namaAkun = String(akun.Nama ?? '').trim();
-  const tiketBaru = rahasia ? buatTiket(rahasia, userId, sandi) : '';
-  const sukses = (data: object) => balas({ ...data, tiket: tiketBaru });
 
   try {
+    const sesi = await bacaSesi(cookies);
+    if (!sesi) return balas({ ok: false, pesan: 'Sesi habis, silakan login lagi' }, 401);
+    const { akun, data } = sesi;
+    if (!punya(akun, PENGURUS)) return balas({ ok: false, pesan: 'Khusus pengurus' }, 403);
+    const userId = idDari(akun);
+    const namaAkun = String(akun.Nama ?? '').trim();
+
+    const idPeran = (peran: string) => data.users.filter((u: Akun) => peranDari(u).includes(peran)).map(idDari);
+    // Notifikasi gagal tidak membatalkan pengajuan / keputusan
+    const beriTahu = async (ids: string[], judul: string, isi: string, url = '/proposal') => {
+      if (!adaKunciFirebase() || !ids.length) return;
+      try {
+        await kirimKeTopik(ids.map(topikUser), { judul, isi, url, tag: `proposal-${Date.now()}`, ttl: 3 * 24 * 60 * 60 });
+      } catch (e) {
+        console.error('[proposal] notif', (e as Error).message);
+      }
+    };
+
     if (aksi === 'daftar') {
-      const h = await sheets('proposal_daftar');
-      return h.ok ? sukses(h) : balas(h, 502);
+      const h = await perintahBerkunci('proposal_daftar');
+      return balas(h, h.ok ? 200 : 502);
     }
     if (aksi === 'ambil') {
-      const h = await sheets('proposal_ambil', { id: teks('id') });
-      return h.ok ? sukses(h) : balas(h, 404);
+      const h = await perintahBerkunci('proposal_ambil', { id: teks('id') });
+      return balas(h, h.ok ? 200 : 404);
     }
     if (aksi === 'ajukan') {
       const judul = teks('judul').slice(0, 200);
-      const h = await sheets('proposal_simpan', {
+      const h = await perintahBerkunci('proposal_simpan', {
         id: teks('id'),
+        versi: teks('versi'),
         judul,
         total: teks('total').slice(0, 30),
         data: teks('data'),
         pengaju_id: userId,
         pengaju_nama: namaAkun,
       });
-      if (!h.ok) return balas(h, 400);
-      const penyetuju = users.filter((u) => peranDari(u).some((r) => r === 'Ketua Umum' || r === 'Bendahara')).map((u) => String(u.ID_User));
-      await beriTahu(penyetuju, '📝 Proposal menunggu persetujuan', `${judul}\nDiajukan oleh ${namaAkun}`);
-      return sukses(h);
+      if (!h.ok) return balas(h, 409);
+      await beriTahu(idPeran('Bendahara'), '📝 Proposal perlu dicek', `${judul}\nDiajukan oleh ${namaAkun}`, '/bendahara/dashboard');
+      return balas(h);
     }
-    if (aksi === 'putuskan') {
-      const sebagai = teks('sebagai');
-      const boleh = sebagai === 'ketua' ? peran.includes('Ketua Umum') : sebagai === 'bendahara' && peran.includes('Bendahara');
-      if (!boleh) return balas({ ok: false, pesan: 'Yang bisa memutuskan hanya Ketua Umum dan Bendahara' }, 403);
+
+    if (aksi === 'rab' || aksi === 'putuskan') {
+      const sebagai = aksi === 'rab' ? 'bendahara' : teks('sebagai');
+      const boleh = sebagai === 'ketua' ? punya(akun, ['Ketua Umum']) : sebagai === 'bendahara' && punya(akun, ['Bendahara']);
+      if (!boleh) return balas({ ok: false, pesan: 'Yang bisa memutuskan hanya Bendahara dan Ketua Umum' }, 403);
+
+      if (aksi === 'rab') {
+        const h = await perintahBerkunci('proposal_rab', {
+          id: teks('id'),
+          versi: teks('versi'),
+          anggaran: teks('anggaran'),
+          total: teks('total').slice(0, 30),
+          nama: namaAkun,
+        });
+        if (!h.ok) return balas(h, 409);
+        await beriTahu([String(h.pengaju_id)], '💰 RAB proposalmu diubah Bendahara', `${h.judul}\nOleh ${namaAkun}`);
+        return balas(h);
+      }
+
       const keputusan = teks('keputusan');
-      const h = await sheets('proposal_putuskan', {
-        id: teks('id'),
-        versi: teks('versi'),
-        peran: sebagai,
-        keputusan,
-        nama: namaAkun,
-        catatan: teks('catatan').slice(0, 500),
-      });
+      const catatan = teks('catatan').slice(0, 500);
+      const h = await perintahBerkunci('proposal_putuskan', { id: teks('id'), versi: teks('versi'), peran: sebagai, keputusan, nama: namaAkun, catatan });
       if (!h.ok) return balas(h, 409);
       const hasil =
-        h.status === 'Disetujui' ? '✅ Proposal disetujui' : h.status === 'Revisi' ? '✏️ Proposal perlu revisi' : h.status === 'Ditolak' ? '❌ Proposal ditolak' : '👍 Satu persetujuan masuk';
-      await beriTahu([String(h.pengaju_id)], hasil, `${h.judul}\nOleh ${namaAkun}${teks('catatan') ? `: ${teks('catatan')}` : ''}`);
-      return sukses(h);
+        h.status === 'Disetujui' ? '✅ Proposal di-ACC Ketua Umum' : h.status === 'Diperiksa' ? '👍 RAB sudah dicek Bendahara' : h.status === 'Revisi' ? '✏️ Proposal dikembalikan' : '❌ Proposal ditolak';
+      const keterangan = `${h.judul}\nOleh ${namaAkun}${catatan ? `: ${catatan}` : ''}`;
+      await beriTahu([String(h.pengaju_id)], hasil, keterangan);
+      if (h.status === 'Diperiksa') await beriTahu(idPeran('Ketua Umum'), '📝 Proposal menunggu ACC', keterangan);
+      return balas(h);
     }
     return balas({ ok: false, pesan: 'Perintah tidak dikenal' }, 400);
   } catch (e) {
