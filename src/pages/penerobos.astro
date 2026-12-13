@@ -7,22 +7,45 @@ const sesi = await jagaHalaman(Astro.cookies, [...INTI, 'Penerobos'], 60_000);
 if (sesi instanceof Response) return sesi;
 const nama = Astro.url.searchParams.get('nama') || '';
 
-// Agenda dari Sekretaris + capaian materi terakhir sebelum agenda itu (dari laporan kegiatan)
-const semua = ((sesi.data.jadwalKegiatan?.data ?? []) as (Kegiatan & { Laporan_Materi?: unknown })[])
+type Baris = Kegiatan & Record<string, unknown>;
+const teks = (v: unknown) => String(v ?? '').trim();
+function sesiDari(k: Baris) {
+  try {
+    const v = JSON.parse(teks(k.Sesi_JSON) || '[]');
+    return (Array.isArray(v) ? v : []).map((s) => ({ waktu: teks(s?.waktu), materi: teks(s?.materi), pengajar: teks(s?.pengajar) })).filter((s) => s.materi || s.pengajar);
+  } catch {
+    return [];
+  }
+}
+
+// Agenda dari Sekretaris, lengkap dengan capaian materi terakhir sebelum agenda itu (dari laporan kegiatan)
+const semua = ((sesi.data.jadwalKegiatan?.data ?? []) as Baris[])
   .map((k) => ({ k, mulai: waktuMulai(k) }))
-  .filter((x): x is { k: (typeof x)['k']; mulai: number } => x.mulai !== null)
+  .filter((x): x is { k: Baris; mulai: number } => x.mulai !== null)
   .sort((a, b) => a.mulai - b.mulai);
 const sekarang = Date.now();
 const agenda = semua
-  .map(({ k, mulai }) => ({
-    kunci: String(k.ID ?? '').trim() || String(mulai),
-    mulai,
-    lewat: mulai < sekarang - 12 * 3600_000,
-    nama: String(k.Judul_Besar ?? '').trim() || 'Kegiatan',
-    waktu: labelWaktu(mulai),
-    tempat: String(k.Tempat ?? '').trim(),
-    capaian: String(semua.filter((x) => x.mulai < mulai && String(x.k.Laporan_Materi ?? '').trim()).pop()?.k.Laporan_Materi ?? '').trim(),
-  }))
+  .map(({ k, mulai }) => {
+    // Laporan kosong atau cuma "-" dilewati
+    const laporan = semua.filter((x) => x.mulai < mulai && teks(x.k.Laporan_Materi).length > 3).pop();
+    const daftarSesi = sesiDari(k);
+    return {
+      kunci: teks(k.ID) || String(mulai),
+      mulai,
+      lewat: mulai < sekarang - 12 * 3600_000,
+      nama: teks(k.Judul_Besar) || 'Kegiatan',
+      waktu: labelWaktu(mulai),
+      tanggal: new Date(mulai).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+      jam: [teks(k.Jam_Mulai), teks(k.Jam_Selesai)].filter(Boolean).join(' - ') + ' WIB',
+      tempat: teks(k.Tempat),
+      mc: teks(k.MC),
+      peserta: teks(k.Peserta),
+      sesi: daftarSesi,
+      pengajar: teks(k.Pengajar),
+      capaian: laporan ? teks(laporan.k.Laporan_Materi) : '',
+      sumber: laporan ? `${teks(laporan.k.Judul_Besar)} (${labelWaktu(laporan.mulai)})` : '',
+    };
+  })
   // Yang akan datang (terdekat dulu), lalu yang sudah lewat (terbaru dulu)
   .sort((a, b) => Number(a.lewat) - Number(b.lewat) || (a.lewat ? b.mulai - a.mulai : a.mulai - b.mulai));
 ---
@@ -32,7 +55,7 @@ const agenda = semua
   role="penerobos"
   nama={nama}
   heading="Penerobos"
-  subheading="Hubungi pengajar, pembina, dan keimaman lewat WA, lalu centang yang sudah dihubungi."
+  subheading="Pilih agenda, hubungi pengajar dan penasehat, centang yang sudah, lalu kirim BC ke WA."
 >
   <Fragment slot="hero-actions">
     <a href="/kirim-notif" class="btn btn-secondary">📨 Kirim Notifikasi</a>
@@ -42,39 +65,67 @@ const agenda = semua
     <section class="card">
       <div class="card-body space-y-3">
         <div>
-          <label class="label" for="pnAgenda">Agenda</label>
+          <label class="label" for="pnAgenda">1. Agenda dari Sekretaris</label>
           <select id="pnAgenda" class="input"></select>
+          <p id="pnInfo" class="form-hint"></p>
         </div>
         <div>
-          <label class="label" for="pnCapaian">Capaian materi sampai</label>
-          <textarea id="pnCapaian" class="input" rows="2" placeholder="Terisi dari laporan Sekretaris; bisa diubah"></textarea>
+          <span class="label">Status menghubungi</span>
+          <div id="pnStatus" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header"><h2 class="section-title">2. Materi</h2></div>
+      <div class="card-body space-y-3">
+        <div>
+          <label class="label" for="pnCapaian">Materi sebelumnya (otomatis dari laporan Sekretaris)</label>
+          <textarea id="pnCapaian" class="input" rows="5" placeholder="Belum ada laporan materi sebelumnya. Bisa diketik di sini."></textarea>
+          <p id="pnSumber" class="form-hint"></p>
         </div>
         <div>
-          <label class="label" for="pnLanjut">Selanjutnya melanjutkan</label>
-          <input id="pnLanjut" class="input" placeholder="Contoh: Al-Baqarah ayat 50" />
+          <label class="label" for="pnLanjut">Materi selanjutnya (otomatis dari susunan acara agenda)</label>
+          <textarea id="pnLanjut" class="input" rows="4" placeholder="Contoh: Surat Yunus ayat 54"></textarea>
         </div>
-        <details>
-          <summary class="cursor-pointer text-sm font-semibold">✏️ Lihat / ubah isi pesan WA</summary>
-          <div class="mt-3 space-y-3">
-            <div><label class="label" for="pnPesanPengajar">Untuk Dewan Pengajar</label><textarea id="pnPesanPengajar" class="input" rows="8"></textarea></div>
-            <div><label class="label" for="pnPesanLain">Untuk Pembina &amp; Keimaman</label><textarea id="pnPesanLain" class="input" rows="5"></textarea></div>
-            <p class="form-hint">Tulisan {'{nama}'} otomatis diganti nama penerima.</p>
-          </div>
-        </details>
       </div>
     </section>
 
     <section class="card">
       <div class="card-header">
         <div>
-          <h2 class="section-title">Daftar yang dihubungi</h2>
-          <p id="pnRingkas" class="section-desc"></p>
+          <h2 class="section-title">3. Hubungi pengajar &amp; penasehat</h2>
+          <p class="section-desc">Klik WA untuk kirim pesan pribadi, lalu centang.</p>
         </div>
         <button type="button" id="pnMuat" class="btn btn-ghost btn-sm">↻ Muat ulang</button>
       </div>
       <div class="card-body space-y-4">
         <div id="pnPesan" class="alert hidden" aria-live="polite"></div>
+        <details>
+          <summary class="cursor-pointer text-sm font-semibold">✏️ Lihat / ubah pesan pribadi</summary>
+          <div class="mt-3 space-y-3">
+            <div><label class="label" for="pnPesanPengajar">Untuk pengajar</label><textarea id="pnPesanPengajar" class="input" rows="10"></textarea></div>
+            <div><label class="label" for="pnPesanLain">Untuk penasehat &amp; keimaman</label><textarea id="pnPesanLain" class="input" rows="5"></textarea></div>
+            <p class="form-hint">{'{nama}'} diganti nama penerima, {'{jadwal}'} diganti jam dan materi yang dia isi.</p>
+          </div>
+        </details>
         <div id="pnDaftar" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="section-title">4. Teks BC</h2>
+          <p class="section-desc">Tersusun otomatis. Ubah materi di atas dulu, baru rapikan di sini.</p>
+        </div>
+      </div>
+      <div class="card-body space-y-3">
+        <textarea id="pnBc" class="input" rows="16" aria-label="Teks BC"></textarea>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <button type="button" id="pnSalin" class="btn btn-secondary">📋 Salin teks</button>
+          <a id="pnBagikan" href="https://wa.me/" target="_blank" rel="noopener" class="btn btn-success">💬 Bagikan ke WA</a>
+        </div>
       </div>
     </section>
 
@@ -95,15 +146,16 @@ const agenda = semua
 </AppLayout>
 
 <script>
-  type Agenda = { kunci: string; lewat: boolean; nama: string; waktu: string; tempat: string; capaian: string };
+  type Sesi = { waktu: string; materi: string; pengajar: string };
+  type Agenda = { kunci: string; lewat: boolean; nama: string; waktu: string; tanggal: string; jam: string; tempat: string; mc: string; peserta: string; sesi: Sesi[]; pengajar: string; capaian: string; sumber: string };
   type Kontak = { ID: string; Kategori: string; Nama: string; Nomor: string };
 
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
   const nilai = (s: string) => $<HTMLInputElement>(s).value.trim();
-  const KATEGORI = ['Dewan Pengajar', 'Pembina', 'Keimaman'];
   const agenda: Agenda[] = JSON.parse($('#pnApp').dataset.agenda || '[]');
   const hariIni = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
-  const tanpaAgenda: Agenda = { kunci: 'hari-' + hariIni, lewat: false, nama: '', waktu: '', tempat: '', capaian: agenda.find((a) => a.capaian)?.capaian || '' };
+  const terakhir = agenda.find((a) => a.capaian);
+  const tanpaAgenda: Agenda = { kunci: 'hari-' + hariIni, lewat: false, nama: '', waktu: '', tanggal: '', jam: '', tempat: '', mc: '', peserta: '', sesi: [], pengajar: '', capaian: terakhir?.capaian || '', sumber: terakhir?.sumber || '' };
 
   const pilihan = $<HTMLSelectElement>('#pnAgenda');
   agenda.forEach((a) => pilihan.add(new Option(`${a.lewat ? '(lewat) ' : ''}${a.nama} — ${a.waktu}`, a.kunci)));
@@ -112,8 +164,30 @@ const agenda = semua
 
   let kontak: Kontak[] = [];
   let status: Record<string, { oleh: string; waktu: string }> = {};
+  let dimuat = false;
 
-  // Isian per agenda diingat di HP ini, karena biasanya mengingatkan lebih dari sekali
+  // ---------- Mencocokkan nama pengajar di agenda dengan daftar nomor ----------
+  const GELAR = new Set(['mas', 'mbak', 'pak', 'bu', 'ibu', 'bp', 'bpk', 'bapak', 'ust', 'ustad', 'ustadz', 'ustadzah', 'h', 'hj', 'kh', 'abi', 'kak', 'bang']);
+  const kata = (n: string) => n.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w && !GELAR.has(w));
+  const cocok = (a: string, b: string) => {
+    const [pendek, panjang] = [kata(a), kata(b)].sort((x, y) => x.length - y.length);
+    return pendek.length > 0 && pendek.every((w) => panjang.includes(w));
+  };
+  const pecahNama = (s: string) => s.split(/[,&/]|\bdan\b/i).map((x) => x.trim()).filter(Boolean);
+  const namaPengajar = (a: Agenda) => [...new Set((a.sesi.length ? a.sesi.map((s) => s.pengajar) : [a.pengajar]).flatMap(pecahNama))];
+  const sesiMilik = (a: Agenda, k: Kontak) => a.sesi.filter((s) => pecahNama(s.pengajar).some((n) => cocok(n, k.Nama)));
+  const mengajar = (a: Agenda, k: Kontak) => namaPengajar(a).some((n) => cocok(n, k.Nama));
+
+  // Orang yang sama (nomor sama) di dua kategori cukup dihubungi sekali
+  const nomorWa = (n: string) => {
+    const angka = n.replace(/\D/g, '');
+    return angka.startsWith('0') ? '62' + angka.slice(1) : angka;
+  };
+  const kembaran = (k: Kontak) => kontak.filter((x) => nomorWa(x.Nomor) === nomorWa(k.Nomor));
+  const sudah = (k: Kontak) => kembaran(k).map((x) => status[x.ID]).find(Boolean);
+
+  // ---------- Teks otomatis ----------
+  // Yang diubah manual diingat per agenda di HP ini
   const KUNCI = 'mm_penerobos';
   const simpanan = (): Record<string, any> => {
     try {
@@ -122,38 +196,59 @@ const agenda = semua
       return {};
     }
   };
+  const materiOtomatis = (a: Agenda) =>
+    a.sesi.map((s, i) => `${i + 1}. ${s.materi || '-'}${s.pengajar ? ` — ${s.pengajar}` : ''}${s.waktu ? ` (${s.waktu})` : ''}`).join('\n');
+
   function susunPesan() {
     const a = terpilih();
-    const acara = a.nama ? `${a.nama}, ${a.waktu}${a.tempat ? ` di ${a.tempat}` : ''}` : 'jadwal pengajian';
-    const capaian = nilai('#pnCapaian');
+    const acara = a.nama ? `${a.nama}, ${a.tanggal} pukul ${a.jam}${a.tempat ? ` di ${a.tempat}` : ''}` : 'jadwal pengajian';
+    const sebelum = nilai('#pnCapaian');
     const lanjut = nilai('#pnLanjut');
+
     $<HTMLTextAreaElement>('#pnPesanPengajar').value = [
       "Assalamu'alaikum {nama}.",
       `\nMengingatkan ${acara}.`,
-      capaian && `Capaian materi sebelumnya: ${capaian}`,
-      lanjut && `Selanjutnya melanjutkan: ${lanjut}`,
-      '\nMohon amal sholih kesediaannya mengisi. Jazakallahu khoiron.',
+      '{jadwal}',
+      sebelum && `\nMateri sebelumnya:\n${sebelum}`,
+      lanjut && `\nMateri selanjutnya:\n${lanjut}`,
+      '\nMohon amal sholih kesediaannya. Jazakallahu khoiron.',
     ].filter(Boolean).join('\n');
     $<HTMLTextAreaElement>('#pnPesanLain').value = `Assalamu'alaikum {nama}.\n\nMemberitahukan ${acara}. Mohon doa restu dan kehadirannya. Jazakallahu khoiron.`;
+
+    $<HTMLTextAreaElement>('#pnBc').value = [
+      'السلام عليكم ورحمة الله وبركاته',
+      `\n*${a.nama || 'PENGINGAT PENGAJIAN'}*\n`,
+      a.tanggal && `📆 _${a.tanggal}_`,
+      a.jam && `🕐 Pukul ${a.jam}`,
+      a.tempat && `📍 Tempat : ${a.tempat}`,
+      sebelum && `\n📖 *MATERI SEBELUMNYA:*\n${sebelum}`,
+      lanjut && `\n➡️ *MATERI SELANJUTNYA:*\n${lanjut}`,
+      (a.mc || a.peserta) && `\n${[a.mc && `🎤 MC/Moderator : ${a.mc}`, a.peserta && `👥 Peserta : ${a.peserta}`].filter(Boolean).join('\n')}`,
+      '\nالْحَمْدُ لِلَّهِ جَزَاكُمُ اللَّهُ خَيْرًا\n🙏🙏\n\nوالسلام عليكم ورحمة الله وبركاته',
+    ].filter(Boolean).join('\n');
   }
+
   function isiAgenda() {
     const a = terpilih();
     const s = simpanan()[a.kunci] || {};
     $<HTMLTextAreaElement>('#pnCapaian').value = s.capaian ?? a.capaian;
-    $<HTMLInputElement>('#pnLanjut').value = s.lanjut ?? '';
+    $<HTMLTextAreaElement>('#pnLanjut').value = s.lanjut ?? materiOtomatis(a);
+    $('#pnInfo').textContent = a.nama ? [a.tanggal, a.jam, a.tempat].filter(Boolean).join(' • ') : '';
+    $('#pnSumber').textContent = a.sumber ? `Diambil dari laporan: ${a.sumber}` : '';
     susunPesan();
   }
-  function ingatIsian() {
+  function ingatIsian(kolom: 'capaian' | 'lanjut', id: string) {
     const s = simpanan();
-    s[terpilih().kunci] = { capaian: nilai('#pnCapaian'), lanjut: nilai('#pnLanjut') };
+    const kunci = terpilih().kunci;
+    s[kunci] = { ...s[kunci], [kolom]: $<HTMLTextAreaElement>(id).value };
     localStorage.setItem(KUNCI, JSON.stringify(s));
     susunPesan();
-    gambar();
   }
 
-  function pesan(ok: boolean, teks: string) {
+  // ---------- Server ----------
+  function pesan(ok: boolean, isi: string) {
     const el = $('#pnPesan');
-    el.textContent = teks;
+    el.textContent = isi;
     el.classList.remove('hidden', 'alert-error', 'alert-success');
     el.classList.add(ok ? 'alert-success' : 'alert-error');
   }
@@ -182,65 +277,63 @@ const agenda = semua
     }
   }
 
-  function nomorWa(n: string) {
-    const angka = n.replace(/\D/g, '');
-    return angka.startsWith('0') ? '62' + angka.slice(1) : angka;
+  // ---------- Tampilan ----------
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, kelas = '', isi = '') {
+    const e = document.createElement(tag);
+    if (kelas) e.className = kelas;
+    if (isi) e.textContent = isi;
+    return e;
   }
-  function tombol(teks: string, kelas: string, klik: () => void) {
-    const b = document.createElement('button');
+  function tombol(isi: string, kelas: string, klik: () => void) {
+    const b = el('button', kelas, isi);
     b.type = 'button';
-    b.className = kelas;
-    b.textContent = teks;
     b.addEventListener('click', klik);
     return b;
   }
 
-  function baris(k: Kontak) {
-    const el = document.createElement('div');
-    el.className = 'surface-muted space-y-2 p-3 text-sm';
-    const atas = document.createElement('div');
-    atas.className = 'flex items-center gap-2';
-    const siapa = document.createElement('div');
-    siapa.className = 'min-w-0 flex-1';
-    const nm = document.createElement('b');
-    nm.className = 'block truncate';
-    nm.textContent = k.Nama;
-    const no = document.createElement('span');
-    no.className = 'text-xs text-slate-500 dark:text-slate-400';
-    no.textContent = k.Nomor;
-    siapa.append(nm, no);
-    const wa = document.createElement('a');
-    wa.className = 'btn btn-success btn-sm shrink-0';
-    wa.textContent = '💬 WA';
+  function baris(k: Kontak, diAgenda: boolean) {
+    const a = terpilih();
+    const jadwal = diAgenda ? sesiMilik(a, k).map((s) => [s.waktu, s.materi].filter(Boolean).join(' ')).join('; ') : '';
+    const kotak = el('div', 'surface-muted space-y-2 p-3 text-sm');
+
+    const atas = el('div', 'flex items-center gap-2');
+    const siapa = el('div', 'min-w-0 flex-1');
+    siapa.append(el('b', 'block truncate', k.Nama), el('span', 'block text-xs text-slate-500 dark:text-slate-400', `${k.Kategori} • ${k.Nomor}`));
+    if (jadwal) siapa.append(el('span', 'block text-xs font-semibold text-indigo-600 dark:text-indigo-300', `Mengisi: ${jadwal}`));
+    const wa = el('a', 'btn btn-success btn-sm shrink-0', '💬 WA');
     wa.target = '_blank';
     wa.rel = 'noopener';
-    // Pesan diambil saat diklik supaya ikut perubahan terakhir
     wa.href = `https://wa.me/${nomorWa(k.Nomor)}`;
+    // Pesan diambil saat diklik supaya ikut perubahan terakhir
     wa.addEventListener('click', () => {
-      const isi = nilai(k.Kategori === 'Dewan Pengajar' ? '#pnPesanPengajar' : '#pnPesanLain').replaceAll('{nama}', k.Nama);
+      const untukPengajar = diAgenda || k.Kategori === 'Dewan Pengajar';
+      const isi = nilai(untukPengajar ? '#pnPesanPengajar' : '#pnPesanLain')
+        .replaceAll('{nama}', () => k.Nama)
+        .replace(/\{jadwal\}\n?/g, () => (jadwal ? `Jadwal mengisi: ${jadwal}\n` : ''));
       wa.href = `https://wa.me/${nomorWa(k.Nomor)}?text=${encodeURIComponent(isi)}`;
     });
     atas.append(siapa, wa);
 
-    const bawah = document.createElement('div');
-    bawah.className = 'flex flex-wrap items-center gap-2';
-    const label = document.createElement('label');
-    label.className = 'flex min-w-0 flex-1 items-center gap-2';
-    const centang = document.createElement('input');
+    const bawah = el('div', 'flex flex-wrap items-center gap-2');
+    const label = el('label', 'flex min-w-0 flex-1 items-center gap-2');
+    const centang = el('input', 'size-5');
     centang.type = 'checkbox';
-    centang.className = 'size-5';
-    centang.checked = !!status[k.ID];
-    const ket = document.createElement('span');
-    ket.className = 'min-w-0 text-xs';
-    const s = status[k.ID];
-    ket.textContent = s ? `Sudah dihubungi • ${s.oleh}, ${new Date(s.waktu).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Belum dihubungi';
+    const s = sudah(k);
+    centang.checked = !!s;
+    const ket = el('span', 'min-w-0 text-xs', s ? `Sudah dihubungi • ${s.oleh}, ${new Date(s.waktu).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Belum dihubungi');
     label.append(centang, ket);
     centang.addEventListener('change', async () => {
       centang.disabled = true;
       const agendaSaat = terpilih().kunci;
-      const h = await api('tandai', { agenda: agendaSaat, kontakId: k.ID, sudah: centang.checked });
+      const mau = centang.checked;
+      let h: any = null;
+      // Hilangkan centang: semua entri bernomor sama
+      for (const x of mau ? [k] : kembaran(k).filter((y) => status[y.ID])) {
+        h = await api('tandai', { agenda: agendaSaat, kontakId: x.ID, sudah: mau });
+        if (!h) break;
+      }
       if (!h) {
-        centang.checked = !centang.checked;
+        centang.checked = !mau;
         centang.disabled = false;
         return;
       }
@@ -257,42 +350,69 @@ const agenda = semua
         if (await api('hapus', { id: k.ID })) muat();
       }),
     );
-    el.append(atas, bawah);
-    return el;
+    kotak.append(atas, bawah);
+    return kotak;
   }
 
   function gambar() {
-    if (!kontak.length) return;
-    const sudah = kontak.filter((k) => status[k.ID]).length;
-    $('#pnRingkas').textContent = `${sudah} dari ${kontak.length} sudah dihubungi untuk agenda ini.`;
-    const lain = [...new Set(kontak.map((k) => k.Kategori))].filter((k) => !KATEGORI.includes(k));
+    if (!dimuat) return;
+    const a = terpilih();
+    // Yang mengisi agenda ini tampil paling atas (tanpa dobel untuk nomor yang sama)
+    const nomorAgenda = new Set<string>();
+    const diAgenda = [...kontak]
+      .sort((x, y) => Number(y.Kategori === 'Dewan Pengajar') - Number(x.Kategori === 'Dewan Pengajar'))
+      .filter((k) => {
+        if (!mengajar(a, k) || nomorAgenda.has(nomorWa(k.Nomor))) return false;
+        nomorAgenda.add(nomorWa(k.Nomor));
+        return true;
+      });
+    const sisa = (kat: string[]) => kontak.filter((k) => kat.includes(k.Kategori) && !nomorAgenda.has(nomorWa(k.Nomor)));
+    const lain = [...new Set(kontak.map((k) => k.Kategori))].filter((k) => !['Dewan Pengajar', 'Pembina', 'Keimaman'].includes(k));
+    const grup: { judul: string; ringkas: string; isi: Kontak[]; agenda: boolean }[] = [
+      { judul: 'Pengajar di agenda ini', ringkas: 'Pengajar agenda', isi: diAgenda, agenda: true },
+      { judul: 'Penasehat / Pembina', ringkas: 'Penasehat', isi: sisa(['Pembina']), agenda: false },
+      { judul: 'Keimaman', ringkas: 'Keimaman', isi: sisa(['Keimaman']), agenda: false },
+      { judul: diAgenda.length ? 'Dewan Pengajar lainnya' : 'Dewan Pengajar', ringkas: diAgenda.length ? '' : 'Dewan Pengajar', isi: sisa(['Dewan Pengajar', ...lain]), agenda: false },
+    ];
+
+    $('#pnStatus').replaceChildren(
+      ...grup
+        .filter((g) => g.ringkas && g.isi.length)
+        .map((g) => {
+          const n = g.isi.filter((k) => sudah(k)).length;
+          const teksStatus = n === g.isi.length ? 'sudah' : n ? `${n} dari ${g.isi.length}` : 'belum';
+          return el('span', `badge ${n === g.isi.length ? 'badge-emerald' : n ? 'badge-amber' : 'badge-rose'}`, `${n === g.isi.length ? '✅' : '⏳'} ${g.ringkas}: ${teksStatus}`);
+        }),
+    );
+
+    // Nama di agenda yang belum ada nomornya
+    const tanpaNomor = namaPengajar(a).filter((n) => !/pengurus|panitia|^mt$|muballigh/i.test(n) && !kontak.some((k) => cocok(n, k.Nama)));
     $('#pnDaftar').replaceChildren(
-      ...[...KATEGORI, ...lain].flatMap((kat) => {
-        const isi = kontak.filter((k) => k.Kategori === kat);
-        if (!isi.length) return [];
-        const kotak = document.createElement('div');
-        kotak.className = 'space-y-2';
-        const judul = document.createElement('h3');
-        judul.className = 'text-xs font-bold tracking-wider text-slate-500 uppercase';
-        judul.textContent = kat;
-        kotak.append(judul, ...isi.map(baris));
-        return [kotak];
-      }),
+      ...(tanpaNomor.length ? [el('div', 'alert alert-info', `Belum ada nomor WA untuk: ${tanpaNomor.join(', ')}. Tambahkan di bagian paling bawah.`)] : []),
+      ...grup
+        .filter((g) => g.isi.length)
+        .map((g) => {
+          const kotak = el('div', 'space-y-2');
+          kotak.append(el('h3', 'text-xs font-bold tracking-wider text-slate-500 uppercase', g.judul), ...g.isi.map((k) => baris(k, g.agenda)));
+          return kotak;
+        }),
     );
   }
 
   async function muat() {
     const agendaSaat = terpilih().kunci;
+    dimuat = false;
     $('#pnDaftar').textContent = 'Memuat…';
-    $('#pnRingkas').textContent = '';
+    $('#pnStatus').textContent = '';
     const h = await api('daftar', { agenda: agendaSaat });
     if (agendaSaat !== terpilih().kunci) return;
     if (!h) return void ($('#pnDaftar').textContent = '');
     $('#pnPesan').classList.add('hidden');
     kontak = h.kontak;
     status = h.status;
-    if (!kontak.length) $('#pnDaftar').textContent = 'Belum ada nomor. Tambahkan di bawah.';
+    dimuat = true;
     gambar();
+    if (!kontak.length) $('#pnDaftar').textContent = 'Belum ada nomor. Tambahkan di bawah.';
   }
 
   function isiForm(k?: Kontak) {
@@ -326,7 +446,25 @@ const agenda = semua
     isiAgenda();
     muat();
   });
-  ['#pnCapaian', '#pnLanjut'].forEach((s) => $(s).addEventListener('input', ingatIsian));
+  $('#pnCapaian').addEventListener('input', () => ingatIsian('capaian', '#pnCapaian'));
+  $('#pnLanjut').addEventListener('input', () => ingatIsian('lanjut', '#pnLanjut'));
+
+  $('#pnSalin').addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    const kotak = $<HTMLTextAreaElement>('#pnBc');
+    try {
+      await navigator.clipboard.writeText(kotak.value);
+    } catch {
+      kotak.select();
+      document.execCommand('copy');
+    }
+    b.textContent = '✓ Tersalin';
+    setTimeout(() => (b.textContent = '📋 Salin teks'), 2000);
+  });
+  // Tanpa nomor: WA menanyakan mau dikirim ke chat / grup mana
+  $('#pnBagikan').addEventListener('click', () => {
+    $<HTMLAnchorElement>('#pnBagikan').href = `https://wa.me/?text=${encodeURIComponent($<HTMLTextAreaElement>('#pnBc').value)}`;
+  });
 
   isiAgenda();
   muat();
