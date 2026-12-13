@@ -60,9 +60,11 @@
     el.ya.classList.toggle('hidden', !tombolYa);
     el.nanti.textContent = tombolNanti || 'Tutup';
     el.kotak.classList.remove('hidden');
+    document.body.style.paddingBottom = el.kotak.offsetHeight + 'px';
   }
   function sembunyi() {
     el.kotak.classList.add('hidden');
+    document.body.style.paddingBottom = '';
   }
   function tunda() {
     localStorage.setItem('notifNanti', String(Date.now()));

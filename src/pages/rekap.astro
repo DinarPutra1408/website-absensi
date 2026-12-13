@@ -24,7 +24,7 @@ const beranda = `/user/dashboard?id=${encodeURIComponent(idDari(sesi.akun))}&nam
     <section class="card">
       <div class="card-body space-y-3">
         <div id="rkPesan" class="alert hidden" aria-live="polite"></div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
           <div><label class="label" for="rkDari">Dari tanggal</label><input type="date" id="rkDari" class="input" /></div>
           <div><label class="label" for="rkSampai">Sampai tanggal</label><input type="date" id="rkSampai" class="input" /></div>
         </div>

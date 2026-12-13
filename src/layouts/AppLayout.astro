@@ -101,16 +101,16 @@ const hasHeroActions = Astro.slots.has('hero-actions');
 <body {...bodyAttrs}>
   {showHeader && (
     <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/80">
-      <div class={`app-container ${maxW} flex h-16 items-center gap-3`}>
+      <div class={`app-container ${maxW} flex h-16 items-center gap-2 sm:gap-3`}>
         <div class="flex min-w-0 items-center gap-2.5">
-          <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg shadow-md shadow-indigo-500/30">🕌</span>
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg shadow-md shadow-indigo-500/30 max-[389px]:hidden">🕌</span>
           <div class="min-w-0 leading-tight">
             <div class="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">MM Tandes Barat</div>
             <div class="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">{roleCfg?.panel ?? 'Sistem Absensi'}</div>
           </div>
         </div>
 
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
           <!-- Pindah panel pengurus <-> absensi pribadi (diisi script, hanya untuk pengurus) -->
           <a id="appRoleSwitch" href="#" data-page-role={role ?? ''} class="btn btn-secondary hidden h-10 px-3 text-xs sm:text-sm">
             <svg class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"></path></svg>
@@ -123,7 +123,7 @@ const hasHeroActions = Astro.slots.has('hero-actions');
               <span class="hidden sm:inline">Pindah Panel</span><span class="sr-only sm:hidden">Panel</span>
               <svg class="hidden size-3.5 shrink-0 opacity-70 sm:block" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"></path></svg>
             </button>
-            <div id="appPanelMenuList" role="menu" class="absolute right-0 top-full z-50 mt-2 hidden w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/40"></div>
+            <div id="appPanelMenuList" role="menu" class="fixed inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-50 hidden max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/40"></div>
           </div>
           <slot name="header-actions" />
 
@@ -146,15 +146,40 @@ const hasHeroActions = Astro.slots.has('hero-actions');
             </div>
           )}
 
-          <button type="button" id="appThemeToggle" class="icon-btn" aria-label="Ganti tema terang/gelap" title="Ganti tema">
+          <button type="button" id="appThemeToggle" data-tema class="icon-btn hidden sm:inline-flex" aria-label="Ganti tema terang/gelap" title="Ganti tema">
             <svg class="hidden size-5 dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path></svg>
             <svg class="size-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
           </button>
 
-          <button type="button" data-logout class="btn btn-danger-soft h-10 px-3" aria-label="Keluar" title="Keluar">
+          <button type="button" data-logout class="btn btn-danger-soft hidden h-10 px-3 sm:inline-flex" aria-label="Keluar" title="Keluar">
             <svg class="size-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"></path></svg>
             <span class="hidden sm:inline">Keluar</span>
           </button>
+
+          <!-- HP: nama, tema, dan keluar jadi satu tombol supaya header tidak sesak -->
+          <div id="appAkun" class="relative sm:hidden">
+            <button type="button" id="appAkunBtn" class="icon-btn" aria-label="Akun dan tampilan" aria-haspopup="true" aria-expanded="false" aria-controls="appAkunList">
+              {nama ? (
+                <span class={`flex size-7 items-center justify-center rounded-lg bg-gradient-to-br ${roleCfg?.avatar ?? 'from-indigo-500 to-violet-500'} text-sm font-bold text-white`}>{inisial}</span>
+              ) : (
+                <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.118a7.5 7.5 0 0 1 15 0"></path></svg>
+              )}
+            </button>
+            <div id="appAkunList" class="absolute right-0 top-full z-50 mt-2 hidden w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/40">
+              {nama && (
+                <div class="border-b border-slate-200 px-3 pt-1.5 pb-2 dark:border-slate-800">
+                  <div class="truncate text-sm font-bold text-slate-900 dark:text-white">{nama}</div>
+                  {roleCfg && <div class="text-xs text-slate-500 dark:text-slate-400">{roleCfg.label}{roleNote && ` · ${roleNote}`}</div>}
+                </div>
+              )}
+              <button type="button" data-tema class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                <span aria-hidden="true">🌓</span> Ganti tema terang / gelap
+              </button>
+              <button type="button" data-logout class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                <span aria-hidden="true">🚪</span> Keluar
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -174,7 +199,7 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           {subheading && <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{subheading}</p>}
         </div>
         {hasHeroActions && (
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap gap-2 max-sm:[&>*]:flex-[1_1_40%]">
             <slot name="hero-actions" />
           </div>
         )}
@@ -195,13 +220,26 @@ const hasHeroActions = Astro.slots.has('hero-actions');
       }
       syncThemeColor();
 
-      var themeBtn = document.getElementById('appThemeToggle');
-      if (themeBtn) {
-        themeBtn.addEventListener('click', function () {
+      document.querySelectorAll('[data-tema]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
           var dark = root.classList.toggle('dark');
           localStorage.setItem('theme', dark ? 'dark' : 'light');
           syncThemeColor();
         });
+      });
+
+      // Menu akun (HP)
+      var akunKotak = document.getElementById('appAkun');
+      var akunBtn = document.getElementById('appAkunBtn');
+      var akunList = document.getElementById('appAkunList');
+      if (akunKotak && akunBtn && akunList) {
+        var setAkun = function (buka) {
+          akunList.classList.toggle('hidden', !buka);
+          akunBtn.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        };
+        akunBtn.addEventListener('click', function () { setAkun(akunList.classList.contains('hidden')); });
+        document.addEventListener('click', function (e) { if (!akunKotak.contains(e.target)) setAkun(false); }, true);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setAkun(false); });
       }
 
       // Modal (.modal): tutup dengan klik area gelap atau tombol Esc.
@@ -245,7 +283,7 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         });
         document.addEventListener('click', function (e) {
           if (!menu.contains(e.target)) setMenu(false);
-        });
+        }, true);
         document.addEventListener('keydown', function (e) {
           if (e.key === 'Escape') setMenu(false);
         });
@@ -342,7 +380,7 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           var a = document.createElement('a');
           a.href = t.url;
           a.setAttribute('role', 'menuitem');
-          a.className = 'block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:text-slate-200 dark:hover:bg-slate-800 dark:focus:bg-slate-800';
+          a.className = 'block rounded-lg px-3 py-2.5 text-sm sm:py-2 font-medium text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:text-slate-200 dark:hover:bg-slate-800 dark:focus:bg-slate-800';
           a.textContent = t.label;
           menuList.appendChild(a);
         });
@@ -421,7 +459,7 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           });
           document.addEventListener('click', function (e) {
             if (!lonceng.contains(e.target)) buka(false);
-          });
+          }, true);
           document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') buka(false);
           });

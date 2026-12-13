@@ -88,7 +88,7 @@ try {
           <h2 class="section-title">Persetujuan online</h2>
           <p class="section-desc">Diajukan → diperiksa Bendahara → di-ACC Ketua Umum. Ketua Umum bisa mengubah RAB dan mencetak.</p>
         </div>
-        <button type="button" id="prMuat" class="btn btn-ghost btn-sm">↻ Muat ulang</button>
+        <button type="button" id="prMuat" class="btn btn-secondary btn-sm">↻ Muat ulang</button>
       </div>
       <div class="card-body space-y-3">
         <button type="button" id="prAjukan" class="btn btn-primary btn-block">📤 Ajukan draf ke Bendahara</button>
@@ -183,7 +183,7 @@ try {
       </div>
       <div class="card-body">
         <p class="form-hint mb-3" data-cetak-info>Di jendela cetak pilih <b>Save as PDF</b>, ukuran <b>A4</b>, dan matikan <b>Headers and footers</b>.</p>
-        <div class="overflow-x-auto rounded-xl bg-slate-200 p-2 sm:p-4 dark:bg-slate-800"><div id="prKertas" class="kertas"></div></div>
+        <div id="prPratinjau" class="pratinjau overflow-x-auto rounded-xl bg-slate-200 p-2 sm:p-4 dark:bg-slate-800"><div id="prKertas" class="kertas"></div></div>
       </div>
     </section>
   </div>
@@ -213,6 +213,9 @@ try {
   .kertas .ttd { break-inside: avoid; text-align: center; margin-top: 22pt; }
   .kertas .ttd-baris { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 12pt; }
   .kertas .ttd-baris > div { flex: 1 1 28%; display: flex; flex-direction: column; justify-content: space-between; min-height: 100pt; }
+
+  /* Di layar sempit seluruh halaman diperkecil, tidak perlu digeser ke samping */
+  @media screen { .pratinjau > .kertas { zoom: var(--skala, 1); } }
 
   #prCetak { display: none; }
   @media print {
@@ -713,4 +716,10 @@ try {
     isiForm();
     muatDaftar();
   }
+
+  // 544px = lebar minimum kertas (34rem); ditambah jarak tepi kotak pratinjau
+  const pratinjau = document.getElementById('prPratinjau')!;
+  new ResizeObserver(([e]) => {
+    if (e.contentRect.width) pratinjau.style.setProperty('--skala', String(Math.min(1, e.contentRect.width / 544)));
+  }).observe(pratinjau);
 </script>

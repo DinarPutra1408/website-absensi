@@ -42,7 +42,7 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
             <h2 class="section-title">RAB proposal yang masuk</h2>
             <p class="section-desc">Cek dan betulkan tabel RAB-nya, lalu teruskan ke Ketua Umum atau kembalikan ke pembuat.</p>
           </div>
-          <button type="button" id="cekMuat" class="btn btn-ghost btn-sm">↻ Muat ulang</button>
+          <button type="button" id="cekMuat" class="btn btn-secondary btn-sm">↻ Muat ulang</button>
         </div>
         <div class="card-body space-y-3">
           {!bolehCek && <div class="alert alert-info">Kamu hanya bisa melihat. Yang bisa mengubah dan meneruskan hanya Bendahara.</div>}

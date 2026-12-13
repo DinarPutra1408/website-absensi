@@ -128,10 +128,10 @@ const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' 
   </Fragment>
 
   <Fragment slot="header-actions">
-    <!-- 🔔 TOMBOL LONCENG -->
-    <button type="button" id="btnReminder" class="icon-btn relative" title="Pengingat kegiatan" aria-label="Pengingat kegiatan">
+    <!-- 📅 TOMBOL AGENDA (beda dari lonceng riwayat) -->
+    <button type="button" id="btnReminder" class="icon-btn relative" title="Agenda kegiatan" aria-label="Agenda kegiatan">
       <span id="bellIcon" class="inline-flex">
-        <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.85 23.85 0 0 0 5.454-1.31A8.97 8.97 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.97 8.97 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"></path></svg>
+        <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5M8.25 13.5h.008v.008H8.25V13.5Zm3.75 0h.008v.008H12V13.5Zm3.75 0h.008v.008h-.008V13.5Zm-7.5 3.75h.008v.008H8.25v-.008Zm3.75 0h.008v.008H12v-.008Z"></path></svg>
       </span>
       <span id="badgeReminder" class="pulse-dot absolute -top-1.5 -right-1.5 flex hidden size-5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-950">0</span>
     </button>
@@ -140,7 +140,7 @@ const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' 
   <!-- 🔔 BANNER PENGINGAT (muncul kalau ada kegiatan ≤ 7 hari) -->
   <div id="reminderBanner" class="hidden">
     <div class="flex items-center gap-3 px-4 py-3">
-      <div class="shrink-0 text-2xl">🔔</div>
+      <div class="shrink-0 text-2xl">📅</div>
       <div class="min-w-0 flex-1">
         <div class="mb-0.5 flex items-center gap-2">
           <span id="reminderBannerPriority" class="hidden rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-bold uppercase"></span>
@@ -318,7 +318,7 @@ const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' 
       <div id="autoPopupHeader" class="sticky top-0 z-10 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <div id="autoPopupIcon" class="text-3xl">🔔</div>
+            <div id="autoPopupIcon" class="text-3xl">📅</div>
             <div>
               <h2 id="autoPopupTitle" class="text-base font-extrabold text-white">Pengumuman Penting!</h2>
               <p id="autoPopupSubtitle" class="mt-0.5 text-xs font-medium text-white/90">Ada kegiatan untuk kamu</p>
@@ -332,12 +332,12 @@ const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' 
         <div id="autoPopupContent" class="space-y-3"></div>
 
         <div class="flex gap-2">
-          <button type="button" id="btnIngatkanNanti" class="btn btn-secondary flex-1">🔔 Ingatkan Nanti</button>
+          <button type="button" id="btnIngatkanNanti" class="btn btn-secondary flex-1">⏰ Ingatkan Nanti</button>
           <button type="button" id="btnMengerti" class="btn btn-primary flex-1">✓ Mengerti</button>
         </div>
 
         <p class="text-center text-[11px] text-slate-500 dark:text-slate-400">
-          Ketuk ikon lonceng di atas untuk melihat semua pengumuman kapan saja.
+          Ketuk ikon kalender di atas untuk melihat semua agenda kapan saja.
         </p>
       </div>
     </div>
@@ -381,7 +381,7 @@ const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' 
         const baris = susunBaris(d.agenda, d.anggota, d.catatan, d.hariIni).filter((b) => b.status !== 'Belum diabsen');
         const r = ringkas(baris);
         const angka: [string, string, string][] = [
-          ['Hadir %', r.dihitung ? r.persen + '%' : '–', 'text-indigo-600 dark:text-indigo-400'],
+          ['Persen', r.dihitung ? r.persen + '%' : '–', 'text-indigo-600 dark:text-indigo-400'],
           ['Hadir', String(r.hadir), 'text-emerald-600 dark:text-emerald-400'],
           ['Izin', String(r.izin), 'text-amber-600 dark:text-amber-400'],
           ['Tidak', String(r.tidak), 'text-rose-600 dark:text-rose-400'],
@@ -873,13 +873,14 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
         subtitle.textContent = 'Ada kegiatan penting';
       } else {
         header.className = 'sticky top-0 z-10 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4';
-        icon.textContent = '🔔';
+        icon.textContent = '📅';
         title.textContent = 'Pengumuman Kegiatan';
         subtitle.textContent = `Halo ${CURRENT_USER_NAMA}`;
       }
       
       content.innerHTML = upcomingEvents.slice(0, 5).map((k: KegiatanItem) => {
         const tgl = new Date(k.Tanggal);
+        tgl.setHours(0, 0, 0, 0);
         const diffTime = tgl.getTime() - now.getTime();
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
         
@@ -938,7 +939,7 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
           <div class="empty-state">
             <div class="text-3xl">📭</div>
             <p class="font-semibold text-slate-500 dark:text-slate-400">Tidak ada kegiatan dalam 7 hari</p>
-            <p class="text-xs">Ketuk ikon lonceng untuk melihat semua kegiatan</p>
+            <p class="text-xs">Ketuk ikon kalender di atas untuk melihat semua kegiatan</p>
           </div>
         `;
         return;
@@ -948,15 +949,15 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
         const tgl = new Date(k.Tanggal);
         const now = new Date();
         now.setHours(0, 0, 0, 0);
+        tgl.setHours(0, 0, 0, 0);
         const diffTime = tgl.getTime() - now.getTime();
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        const diffHours = Math.floor(diffTime / (1000 * 60 * 60));
         
         let timeBadge = '';
         let badgeClass = '';
         
         if (diffDays === 0) {
-          timeBadge = `⚡ HARI INI (${diffHours}j)`;
+          timeBadge = '⚡ HARI INI';
           badgeClass = 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30';
         } else if (diffDays === 1) {
           timeBadge = '🔥 BESOK';
@@ -1057,6 +1058,8 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       function updateCountdown() {
         if (!countdownEl) return;
         const tgl = new Date(event.Tanggal);
+        const [jam, menit] = formatTime(event.Jam_Mulai).split(":").map(Number);
+        if (!isNaN(jam)) tgl.setHours(jam, menit || 0, 0, 0);
         const now = new Date();
         const diff = tgl.getTime() - now.getTime();
         
@@ -1153,7 +1156,14 @@ console.log('🔍 DEBUG - User Nama dari data-attribute:', CURRENT_USER_NAMA);
       let emptyMessage = '';
       
       if (currentReminderTab === 'semua') {
-        eventsToShow = allKegiatan;
+        const waktu = (k: KegiatanItem) => new Date(k.Tanggal).setHours(0, 0, 0, 0);
+        const hari = now.getTime();
+        eventsToShow = [...allKegiatan].sort((a, b) => {
+          const wa = waktu(a);
+          const wb = waktu(b);
+          if ((wa < hari) !== (wb < hari)) return wa < hari ? 1 : -1;
+          return wa < hari ? wb - wa : wa - wb;
+        });
         emptyMessage = '✨ Tidak ada kegiatan';
       } else if (currentReminderTab === 'mendatang') {
         eventsToShow = allKegiatan.filter((k: KegiatanItem) => {
