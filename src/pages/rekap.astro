@@ -143,27 +143,56 @@ const beranda = `/user/dashboard?id=${encodeURIComponent(idDari(sesi.akun))}&nam
   }
 
   // ---------- Daftar ----------
-  function kartu(kunci: string, judul: string, sub: string, baris: Baris[], rincian: () => HTMLElement) {
+  /** Satu baris tabel; kalau diketuk, rinciannya muncul di bawahnya */
+  function barisTabel(kunci: string, judul: string, sub: string, baris: Baris[], rincian: () => HTMLElement) {
     const r = ringkas(baris);
-    const kotak = el('div', 'surface-muted space-y-2 p-3');
-    const kepala = el('button', 'flex w-full items-center justify-between gap-3 text-left');
-    kepala.type = 'button';
-    kepala.setAttribute('aria-expanded', String(terbuka === kunci));
-    const kiri = el('span', 'min-w-0');
-    kiri.append(el('span', 'block text-sm font-bold text-slate-900 dark:text-white', judul), el('span', 'block text-xs text-slate-500 dark:text-slate-400', sub));
-    const kanan = el('span', 'shrink-0 text-right');
-    kanan.append(
-      el('span', 'block text-base font-extrabold text-indigo-600 dark:text-indigo-400', r.dihitung ? r.persen + '%' : '–'),
-      el('span', 'block text-[11px] text-slate-500 dark:text-slate-400', `H ${r.hadir} · I ${r.izin} · T ${r.tidak}`),
-    );
-    kepala.append(kiri, kanan);
-    kepala.addEventListener('click', () => {
+    const tr = el('tr', 'cursor-pointer text-sm');
+    const nama = el('td', 'tetap');
+    const tombol = el('button', 'block text-left');
+    tombol.type = 'button';
+    tombol.setAttribute('aria-expanded', String(terbuka === kunci));
+    tombol.append(el('span', 'block font-bold text-slate-900 dark:text-white', judul), el('span', 'block text-xs text-slate-500 dark:text-slate-400', sub));
+    const isi = el('div');
+    isi.append(tombol);
+    nama.append(isi);
+    const angka: [string, string][] = [
+      [r.dihitung ? r.persen + '%' : '–', 'font-extrabold text-indigo-600 dark:text-indigo-400'],
+      [String(r.hadir), 'text-emerald-600 dark:text-emerald-400'],
+      [String(r.izin), 'text-amber-600 dark:text-amber-400'],
+      [String(r.tidak), 'text-rose-600 dark:text-rose-400'],
+    ];
+    tr.append(nama, ...angka.map(([v, warna]) => el('td', 'text-center font-semibold ' + warna, v)));
+    tr.addEventListener('click', () => {
       terbuka = terbuka === kunci ? '' : kunci;
       gambar();
     });
-    kotak.append(kepala);
-    if (terbuka === kunci) kotak.append(rincian());
-    return kotak;
+    if (terbuka !== kunci) return [tr];
+    const baris2 = el('tr');
+    const sel = el('td');
+    sel.colSpan = 5;
+    sel.style.padding = '0';
+    // selebar kotak yang terlihat, tidak ikut bergeser
+    const kotak = el('div', 'sticky left-0 w-[100cqw] space-y-1.5 bg-slate-50 p-3 whitespace-normal dark:bg-slate-950/60');
+    kotak.append(rincian());
+    sel.append(kotak);
+    baris2.append(sel);
+    return [tr, baris2];
+  }
+
+  function tabelRekap(judul: string, isi: HTMLElement[]) {
+    const tabel = el('table', 'table table-geser');
+    const kepala = el('tr');
+    kepala.append(el('th', 'tetap', judul), ...['%', 'Hadir', 'Izin', 'Tidak'].map((t) => el('th', 'text-center', t)));
+    const thead = el('thead');
+    thead.append(kepala);
+    const tbody = el('tbody');
+    tbody.append(...isi);
+    tabel.append(thead, tbody);
+    const wadah = el('div', 'table-wrap [container-type:inline-size]');
+    wadah.append(tabel);
+    const kartu = el('div', 'card overflow-hidden');
+    kartu.append(wadah);
+    return kartu;
   }
 
   function barisStatus(judul: string, sub: string, b: Baris) {
@@ -213,13 +242,13 @@ const beranda = `/user/dashboard?id=${encodeURIComponent(idDari(sesi.akun))}&nam
     $<HTMLButtonElement>('#rkExcel').disabled = !baris.length;
     $<HTMLButtonElement>('#rkCetak').disabled = !baris.length;
 
-    let isi: HTMLElement[];
+    let isi: HTMLElement[][];
     if (tab === 'orang') {
       isi = [...kelompokkan(baris, (b) => b.orang.id).values()]
         .sort((a, b) => a[0].orang.nama.localeCompare(b[0].orang.nama, 'id'))
         .map((list) => {
           const o = list[0].orang;
-          return kartu('o:' + o.id, o.nama, [o.kelompok, o.jabatan].filter(Boolean).join(' · '), list, () => rincianOrang(list));
+          return barisTabel('o:' + o.id, o.nama, [o.kelompok, o.jabatan].filter(Boolean).join(' · '), list, () => rincianOrang(list));
         });
     } else {
       isi = [...kelompokkan(baris, (b) => b.agenda.id).values()]
@@ -227,11 +256,15 @@ const beranda = `/user/dashboard?id=${encodeURIComponent(idDari(sesi.akun))}&nam
         .map((list) => {
           const a = list[0].agenda;
           const sub = `${tanggalId(a.tanggal)} · ${jenisAgenda(a)}${a.diabsen ? '' : ' · belum diabsen'}`;
-          return kartu('a:' + a.id, a.judul, sub, list, () => rincianAgenda(list));
+          return barisTabel('a:' + a.id, a.judul, sub, list, () => rincianAgenda(list));
         });
     }
     const kosong = nilai('#rkSiapa') === 'pilih' && !dipilih.size ? 'Centang dulu nama yang mau dilihat.' : 'Belum ada data kehadiran untuk pilihan ini.';
-    $('#rkDaftar').replaceChildren(...(isi.length ? isi : [el('div', 'card empty-state', kosong)]));
+    // posisi geser dipertahankan saat baris dibuka/ditutup
+    const geser = document.querySelector('#rkDaftar .table-wrap')?.scrollLeft ?? 0;
+    $('#rkDaftar').replaceChildren(isi.length ? tabelRekap(tab === 'orang' ? 'Nama' : 'Agenda', isi.flat()) : el('div', 'card empty-state', kosong));
+    const wadah = document.querySelector('#rkDaftar .table-wrap');
+    if (wadah) wadah.scrollLeft = geser;
   }
 
   // ---------- Pilih beberapa orang ----------

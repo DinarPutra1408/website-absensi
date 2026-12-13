@@ -272,16 +272,17 @@ try {
         </div>
       </div>
 
+      <p class="px-4 pt-2 text-[11px] text-slate-400 sm:hidden">Geser ke samping untuk lihat kolom lain →</p>
       <div class="table-wrap">
-        <table class="table table-stack sm:min-w-[650px]">
+        <table class="table table-geser sm:min-w-[650px]">
           <thead>
             <tr>
-              <th>ID Kartu</th>
-              <th>Nama</th>
-              <th>Gender</th>
-              <th>Kelompok</th>
+              <th class="max-sm:hidden">ID Kartu</th>
+              <th class="tetap">Nama</th>
               <th>Status</th>
               <th>Waktu</th>
+              <th>Kelompok</th>
+              <th>Gender</th>
               <th>Total</th>
               <th class="text-center">Aksi</th>
             </tr>
@@ -563,12 +564,12 @@ try {
         const kelasBatal = izin ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300' : 'btn-danger-soft';
         return `
           <tr class="text-sm text-slate-700 dark:text-slate-300">
-            <td data-label="ID Kartu" class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">${esc(u.ID_User)}</td>
-            <td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">${esc(u.Nama)}</td>
-            <td data-label="Gender"><span class="badge ${u.Gender === 'Perempuan' ? 'bg-pink-50 text-pink-700 dark:bg-pink-500/10 dark:text-pink-300' : 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'}">${esc(u.Gender)}</span></td>
-            <td data-label="Kelompok" class="font-semibold text-indigo-600 dark:text-indigo-400">${esc(u.Kelompok)}</td>
+            <td data-label="ID Kartu" class="max-sm:hidden font-mono text-xs font-bold text-violet-600 dark:text-violet-400">${esc(u.ID_User)}</td>
+            <td data-label="Nama" class="tetap font-semibold text-slate-900 dark:text-white"><div>${esc(u.Nama)}<span class="block font-mono text-[11px] font-medium text-violet-600 sm:hidden dark:text-violet-400">${esc(u.ID_User)}</span></div></td>
             <td data-label="Status"><span class="badge ${izin ? 'badge-amber' : 'badge-emerald'}">${izin ? 'Izin' : 'Hadir'}</span></td>
             <td data-label="Waktu" class="whitespace-nowrap font-mono text-xs">${jam(u.Waktu) || '-'}</td>
+            <td data-label="Kelompok" class="font-semibold text-indigo-600 dark:text-indigo-400">${esc(u.Kelompok)}</td>
+            <td data-label="Gender"><span class="badge ${u.Gender === 'Perempuan' ? 'bg-pink-50 text-pink-700 dark:bg-pink-500/10 dark:text-pink-300' : 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'}">${esc(u.Gender)}</span></td>
             <td data-label="Total" class="whitespace-nowrap">${esc(u.Total_Hadir)} hari</td>
             <td data-label="Aksi" class="text-center">
               <button type="button" data-id="${esc(u.ID_User)}" data-status="${esc(u.Status)}" class="btn-batal-absen btn btn-sm ${kelasBatal}">${izin ? 'Batal Izin' : 'Batal Hadir'}</button>

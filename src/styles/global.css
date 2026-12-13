@@ -328,6 +328,46 @@
     }
   }
 
+  /* Tabel tetap per baris: digeser ke samping, kolom .tetap (nama) menempel di kiri */
+  .table-geser .tetap {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-white);
+  }
+  .dark .table-geser .tetap {
+    background: var(--color-slate-900);
+  }
+  .table-geser thead .tetap {
+    background: var(--color-slate-50);
+  }
+  .dark .table-geser thead .tetap {
+    background: var(--color-slate-950);
+  }
+  @media (max-width: 639px) {
+    .table-geser thead th,
+    .table-geser tbody td {
+      padding: 0.6rem 0.7rem;
+      white-space: nowrap;
+    }
+    .table-geser tbody td[colspan] {
+      text-align: left;
+      white-space: normal;
+    }
+    .table-geser .tetap {
+      box-shadow: 1px 0 0 var(--color-slate-200);
+    }
+    .dark .table-geser .tetap {
+      box-shadow: 1px 0 0 var(--color-slate-800);
+    }
+    /* isi kolom nama dibatasi supaya angka di sebelahnya tetap kelihatan */
+    .table-geser .tetap > div {
+      width: 9rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
   /* Tombol kecil di kepala kartu tidak ikut melar di HP */
   @media (max-width: 639px) {
     .card-header > .btn-sm {

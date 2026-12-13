@@ -77,16 +77,17 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         </div>
       </div>
 
+      <p class="px-4 pt-2 text-[11px] text-slate-400 sm:hidden">Geser ke samping untuk lihat kolom lain →</p>
       <div class="table-wrap">
-        <table class="table table-stack">
+        <table class="table table-geser">
           <thead>
             <tr>
-              <th>No</th>
-              <th>ID</th>
-              <th>Nama</th>
-              <th>Gender</th>
+              <th class="max-sm:hidden">No</th>
+              <th class="max-sm:hidden">ID</th>
+              <th class="tetap">Nama</th>
               <th class="text-center">Status</th>
               <th class="text-right">Total Hadir</th>
+              <th>Gender</th>
               <th class="text-center">Aksi</th>
             </tr>
           </thead>
@@ -334,12 +335,12 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         const statusAnggotaBadge = isAktif(member) ? '' : ' <span class="badge badge-slate ml-1 align-middle text-[10px]">' + escapeHtml(statusAnggota(member)) + '</span>';
 
         return '<tr class="text-sm text-slate-700 dark:text-slate-300">' +
-          '<td data-label="No" data-stack="hide" class="text-slate-400">' + (index + 1) + '</td>' +
-          '<td data-label="ID" class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">' + escapeHtml(userId) + '</td>' +
-          '<td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + escapeHtml(nama) + jabatanBadge + statusAnggotaBadge + '</td>' +
+          '<td data-label="No" class="text-slate-400 max-sm:hidden">' + (index + 1) + '</td>' +
+          '<td data-label="ID" class="font-mono text-xs font-bold text-violet-600 max-sm:hidden dark:text-violet-400">' + escapeHtml(userId) + '</td>' +
+          '<td data-label="Nama" class="tetap font-semibold text-slate-900 dark:text-white"><div>' + escapeHtml(nama) + jabatanBadge + statusAnggotaBadge + '<span class="block font-mono text-[11px] font-medium text-violet-600 sm:hidden dark:text-violet-400">' + escapeHtml(userId) + '</span></div></td>' +
+          '<td data-label="Status" class="text-center"><span class="badge ' + statusClass + '">' + statusBadge + '</span></td>' +
+          '<td data-label="Total Hadir" class="font-semibold whitespace-nowrap text-right">' + (member.Total_Hadir || 0) + ' hari</td>' +
           '<td data-label="Gender"><span class="badge ' + genderClass + '">' + escapeHtml(gender) + '</span></td>' +
-          '<td data-label="Status" class="sm:text-center"><span class="badge ' + statusClass + '">' + statusBadge + '</span></td>' +
-          '<td data-label="Total Hadir" class="font-semibold whitespace-nowrap sm:text-right">' + (member.Total_Hadir || 0) + ' hari</td>' +
           '<td data-label="Aksi">' +
             '<div class="flex justify-end gap-1.5 sm:justify-center">' +
               '<button type="button" onclick="openEditUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\',\'' + gender + '\',\'' + escapeHtml(kelompok).replace(/'/g, "\\'") + '\')" class="btn btn-sm btn-secondary">Edit</button>' +

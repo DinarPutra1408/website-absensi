@@ -110,12 +110,13 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
           <h3 class="section-title">Riwayat Transaksi</h3>
           <button id="btnExportKeuangan" type="button" class="btn btn-sm btn-secondary">Export Excel</button>
         </div>
+        <p class="px-4 pt-2 text-[11px] text-slate-400 sm:hidden">Geser ke samping untuk lihat kolom lain →</p>
         <div class="table-wrap">
-          <table class="table table-stack">
+          <table class="table table-geser">
             <thead>
               <tr>
-                <th>Tanggal</th>
-                <th>Keterangan</th>
+                <th class="max-sm:hidden">Tanggal</th>
+                <th class="tetap">Keterangan</th>
                 <th class="text-right">Debet</th>
                 <th class="text-right">Kredit</th>
                 <th class="text-right">Saldo</th>
@@ -317,8 +318,8 @@ const bendaharaNama = Astro.url.searchParams.get('nama') || 'Bendahara';
         try { if(tgl !== '-' && tgl) tglStr = new Date(tgl).toLocaleDateString('id-ID'); } catch(e){ tglStr = tgl; }
 
         return '<tr class="text-sm">' +
-          '<td data-label="Tanggal" class="whitespace-nowrap text-slate-500 dark:text-slate-400">' + tglStr + '</td>' +
-          '<td data-label="Keterangan" data-stack="title" class="font-semibold text-slate-900 dark:text-white">' + esc(ket) + '</td>' +
+          '<td data-label="Tanggal" class="whitespace-nowrap text-slate-500 max-sm:hidden dark:text-slate-400">' + tglStr + '</td>' +
+          '<td data-label="Keterangan" class="tetap font-semibold text-slate-900 dark:text-white"><div>' + esc(ket) + '<span class="block text-[11px] font-medium text-slate-400 sm:hidden">' + tglStr + '</span></div></td>' +
           '<td data-label="Debet" class="text-right font-semibold whitespace-nowrap text-emerald-600 dark:text-emerald-400">' + (dVal > 0 ? fmt(dVal) : '-') + '</td>' +
           '<td data-label="Kredit" class="text-right font-semibold whitespace-nowrap text-rose-600 dark:text-rose-400">' + (kVal > 0 ? fmt(kVal) : '-') + '</td>' +
           '<td data-label="Saldo" class="text-right font-bold whitespace-nowrap text-slate-900 dark:text-white">' + fmt(sVal) + '</td>' +
