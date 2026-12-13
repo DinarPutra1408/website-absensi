@@ -7,7 +7,7 @@ export const PENGURUS = [...INTI, 'Ketua', 'Sekretaris', 'Bendahara'];
 /** Tugas mengingatkan anggota & menghubungi pengajar; tidak ikut mengurus proposal */
 export const PENEROBOS = 'Penerobos';
 
-export type Panel = 'absen' | 'ketua' | 'sekretaris' | 'bendahara' | 'penerobos' | 'notif' | 'proposal';
+export type Panel = 'absen' | 'ketua' | 'sekretaris' | 'bendahara' | 'penerobos' | 'notif' | 'proposal' | 'rekap';
 
 export const PANEL: { kunci: Panel; label: string; jabatan: string[] }[] = [
   { kunci: 'absen', label: 'Panel Admin (absensi)', jabatan: INTI },
@@ -17,6 +17,7 @@ export const PANEL: { kunci: Panel; label: string; jabatan: string[] }[] = [
   { kunci: 'penerobos', label: 'Panel Penerobos', jabatan: [...INTI, PENEROBOS] },
   { kunci: 'notif', label: 'Kirim Notifikasi', jabatan: [...INTI, PENEROBOS] },
   { kunci: 'proposal', label: 'Proposal Kegiatan', jabatan: PENGURUS },
+  { kunci: 'rekap', label: 'Rekap kehadiran semua orang', jabatan: [...INTI, 'Sekretaris', 'Bendahara'] },
 ];
 
 /** Jabatan yang boleh dipasang/dicabut dari halaman Hak Akses */
@@ -34,3 +35,6 @@ export const bisaPanel = (a: Akun, panel: Panel) =>
 export const punyaPanel = (a: Akun) => PANEL.some((p) => bisaPanel(a, p.kunci));
 /** Memeriksa RAB proposal: jabatan Bendahara atau diberi akses Panel Bendahara (pengurus inti lain tidak) */
 export const cekRab = (a: Akun) => punya(a, ['Bendahara']) || aksesDari(a).includes('bendahara');
+/** Rekap siapa saja yang boleh dilihat: semua orang, kelompoknya (Ketua), atau dirinya sendiri */
+export const lingkupRekap = (a: Akun): 'semua' | 'kelompok' | 'sendiri' =>
+  bisaPanel(a, 'rekap') ? 'semua' : punya(a, ['Ketua']) && String(a.Kelompok || a.kelompok || '').trim() ? 'kelompok' : 'sendiri';

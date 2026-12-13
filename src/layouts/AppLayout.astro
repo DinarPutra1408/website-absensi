@@ -3,7 +3,7 @@ import '../styles/global.css';
 import NotifPengingat from '../components/NotifPengingat.astro';
 import { PANEL as DAFTAR_PANEL } from '../lib/akses';
 
-export type Role = 'admin' | 'ketua' | 'sekretaris' | 'bendahara' | 'user' | 'pengurus' | 'notif' | 'proposal' | 'penerobos' | 'akses';
+export type Role = 'admin' | 'ketua' | 'sekretaris' | 'bendahara' | 'user' | 'pengurus' | 'notif' | 'proposal' | 'penerobos' | 'akses' | 'rekap';
 
 interface Props {
   title: string;
@@ -41,6 +41,7 @@ const ROLES: Record<Role, { label: string; panel: string; badge: string; dot: st
   penerobos:  { label: 'Penerobos',  panel: 'Panel Penerobos',  badge: 'badge-amber',   dot: 'bg-amber-500',   avatar: 'from-amber-500 to-orange-500' },
   proposal:   { label: 'Pengurus',   panel: 'Proposal Kegiatan', badge: 'badge-indigo', dot: 'bg-indigo-500', avatar: 'from-indigo-500 to-violet-500' },
   akses:      { label: 'Ketua Umum', panel: 'Hak Akses',        badge: 'badge-rose',    dot: 'bg-rose-500',    avatar: 'from-rose-500 to-orange-500' },
+  rekap:      { label: 'Kehadiran',  panel: 'Rekap Kehadiran',  badge: 'badge-indigo',  dot: 'bg-indigo-500',  avatar: 'from-indigo-500 to-violet-500' },
   pengurus:   { label: 'Pengurus',   panel: 'Buku Induk',       badge: 'badge-amber',   dot: 'bg-amber-500',   avatar: 'from-amber-500 to-orange-500' },
 };
 
@@ -284,13 +285,14 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           notif: { page: 'notif', label: 'Kirim Notifikasi', url: '/kirim-notif?nama=' + nama },
           penerobos: { page: 'penerobos', label: 'Panel Penerobos', url: '/penerobos?nama=' + nama },
           proposal: { page: 'proposal', label: 'Proposal Kegiatan', url: '/proposal?nama=' + nama },
+          rekap: { page: 'rekap', label: '📊 Rekap Kehadiran', url: '/rekap?nama=' + nama },
           akses: { page: 'akses', label: '🔑 Hak Akses', url: '/akses?nama=' + nama },
           bukuInduk: { page: 'pengurus', label: 'Buku Induk (Excel)', url: '/buku-induk?nama=' + nama }
         };
 
         var tujuan;
         if (isInti) {
-          tujuan = [absensi, PANEL.admin, PANEL.sekretaris, PANEL.bendahara].concat(KELOMPOK.map(ketuaPanel), [PANEL.bukuInduk, PANEL.penerobos, PANEL.notif, PANEL.proposal]);
+          tujuan = [absensi, PANEL.admin, PANEL.sekretaris, PANEL.bendahara].concat(KELOMPOK.map(ketuaPanel), [PANEL.bukuInduk, PANEL.penerobos, PANEL.notif, PANEL.proposal, PANEL.rekap]);
           if (punya('Ketua Umum')) tujuan.push(PANEL.akses);
         } else {
           tujuan = [absensi];
@@ -306,6 +308,7 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           if (bisa('penerobos')) tujuan.push(PANEL.penerobos);
           if (bisa('notif')) tujuan.push(PANEL.notif);
           if (bisa('proposal')) tujuan.push(PANEL.proposal);
+          if (bisa('rekap') || punya('Ketua')) tujuan.push(PANEL.rekap);
           if (tujuan.length === 1) return;
         }
 

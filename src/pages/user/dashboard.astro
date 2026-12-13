@@ -215,6 +215,24 @@ const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' 
         </div>
       </div>
 
+      <!-- REKAP KEHADIRAN PER AGENDA -->
+      <section id="rekapSaya" class="card">
+        <div class="card-header flex-row items-center">
+          <div class="flex min-w-0 items-center gap-3">
+            <div class="section-icon">📊</div>
+            <div class="min-w-0">
+              <h2 class="section-title">Rekap Kehadiran</h2>
+              <p class="section-desc">Semua agenda, umum maupun khusus</p>
+            </div>
+          </div>
+        </div>
+        <div class="card-body space-y-3">
+          <div id="rekapAngka" class="grid grid-cols-4 gap-2 text-center"></div>
+          <div id="rekapList" class="space-y-1.5 text-sm text-slate-400">Memuat rekap…</div>
+          <a href={`/rekap?id=${encodeURIComponent(userId)}&nama=${encodeURIComponent(userNama)}`} class="btn btn-secondary btn-block">Lihat semua &amp; unduh</a>
+        </div>
+      </section>
+
       <!-- 🔔 KEGIATAN MENDATANG -->
       <section id="upcomingEventsCard" class="card">
         <div class="card-header flex-row items-center">
@@ -348,6 +366,67 @@ const statusIcon = statusHariIni === 'Hadir' ? '✅' : statusHariIni === 'Izin' 
     </div>
   </div>
 
+
+  <script>
+    import { jamWib, jenisAgenda, ringkas, susunBaris, tanggalId, type DataRekap } from '../../lib/rekap';
+
+    // Ringkasan kehadiran orang yang halamannya sedang dibuka
+    (async () => {
+      const daftar = document.getElementById('rekapList')!;
+      const id = document.body.getAttribute('data-user-id') || '';
+      try {
+        const h = await (await fetch('/api/rekap?id=' + encodeURIComponent(id))).json();
+        if (!h.ok) return void (daftar.textContent = h.pesan || 'Rekap belum bisa dimuat.');
+        const d = h as DataRekap;
+        const baris = susunBaris(d.agenda, d.anggota, d.catatan, d.hariIni).filter((b) => b.status !== 'Belum diabsen');
+        const r = ringkas(baris);
+        const angka: [string, string, string][] = [
+          ['Hadir %', r.dihitung ? r.persen + '%' : '–', 'text-indigo-600 dark:text-indigo-400'],
+          ['Hadir', String(r.hadir), 'text-emerald-600 dark:text-emerald-400'],
+          ['Izin', String(r.izin), 'text-amber-600 dark:text-amber-400'],
+          ['Tidak', String(r.tidak), 'text-rose-600 dark:text-rose-400'],
+        ];
+        document.getElementById('rekapAngka')!.replaceChildren(
+          ...angka.map(([label, nilai, warna]) => {
+            const k = document.createElement('div');
+            k.className = 'surface-muted p-2';
+            const v = document.createElement('div');
+            v.className = 'text-lg font-extrabold ' + warna;
+            v.textContent = nilai;
+            const l = document.createElement('div');
+            l.className = 'stat-label';
+            l.textContent = label;
+            k.append(v, l);
+            return k;
+          }),
+        );
+        if (!baris.length) return void (daftar.textContent = 'Belum ada agenda yang diabsen.');
+        const WARNA: Record<string, string> = { Hadir: 'badge-emerald', Izin: 'badge-amber', 'Tidak hadir': 'badge-rose', 'Belum absen': 'badge-slate' };
+        daftar.replaceChildren(
+          ...[...baris].sort((a, b) => b.agenda.tanggal.localeCompare(a.agenda.tanggal)).slice(0, 5).map((b) => {
+            const li = document.createElement('div');
+            li.className = 'flex items-center justify-between gap-2 border-t border-slate-200 pt-1.5 dark:border-slate-800';
+            const kiri = document.createElement('div');
+            kiri.className = 'min-w-0';
+            const judul = document.createElement('div');
+            judul.className = 'truncate font-semibold text-slate-800 dark:text-slate-200';
+            judul.textContent = b.agenda.judul;
+            const sub = document.createElement('div');
+            sub.className = 'text-xs text-slate-400';
+            sub.textContent = tanggalId(b.agenda.tanggal) + ' · ' + jenisAgenda(b.agenda);
+            kiri.append(judul, sub);
+            const lencana = document.createElement('span');
+            lencana.className = 'badge shrink-0 ' + WARNA[b.status];
+            lencana.textContent = b.status + (b.waktu ? ' ' + jamWib(b.waktu) : '');
+            li.append(kiri, lencana);
+            return li;
+          }),
+        );
+      } catch (e) {
+        daftar.textContent = 'Rekap belum bisa dimuat. Periksa koneksi internet.';
+      }
+    })();
+  </script>
 
   <script>
     const GOOGLE_API_URL = '/api/sheets';

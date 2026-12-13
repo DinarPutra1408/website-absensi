@@ -1,0 +1,368 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import { idDari, jagaHalaman } from '../lib/sesi';
+
+const sesi = await jagaHalaman(Astro.cookies, undefined, 60_000);
+if (sesi instanceof Response) return sesi;
+const namaAkun = String(sesi.akun.Nama ?? '').trim();
+const beranda = `/user/dashboard?id=${encodeURIComponent(idDari(sesi.akun))}&nama=${encodeURIComponent(namaAkun)}`;
+---
+
+<AppLayout
+  title="Rekap Kehadiran · MM Tandes Barat"
+  role="rekap"
+  nama={Astro.url.searchParams.get('nama') || namaAkun}
+  width="lg"
+  heading="Rekap Kehadiran"
+  subheading="Lihat kehadiran per orang atau per agenda, lalu unduh sesuai pilihanmu."
+>
+  <Fragment slot="hero-actions">
+    <a href={beranda} class="btn btn-secondary">← Halaman saya</a>
+  </Fragment>
+
+  <div id="rkApp" class="space-y-4">
+    <section class="card">
+      <div class="card-body space-y-3">
+        <div id="rkPesan" class="alert hidden" aria-live="polite"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="label" for="rkDari">Dari tanggal</label><input type="date" id="rkDari" class="input" /></div>
+          <div><label class="label" for="rkSampai">Sampai tanggal</label><input type="date" id="rkSampai" class="input" /></div>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="label" for="rkJenis">Jenis agenda</label>
+            <select id="rkJenis" class="input"><option value="">Umum &amp; khusus</option><option value="Umum">Umum saja</option><option value="Khusus">Khusus saja</option></select>
+          </div>
+          <div><label class="label" for="rkAgenda">Agenda</label><select id="rkAgenda" class="input"><option value="">Semua agenda</option></select></div>
+        </div>
+
+        <div id="rkKotakOrang" class="hidden space-y-2">
+          <label class="label" for="rkSiapa">Siapa</label>
+          <select id="rkSiapa" class="input"></select>
+          <div id="rkPilih" class="hidden space-y-2">
+            <input type="search" id="rkCari" class="input" placeholder="Cari nama, lalu centang…" autocomplete="off" aria-label="Cari nama" />
+            <div id="rkTerpilih" class="flex flex-wrap gap-1.5"></div>
+            <div id="rkHasil" class="max-h-56 space-y-0.5 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-4 gap-2 sm:gap-3">
+      <div class="stat-card"><span class="stat-accent bg-indigo-500"></span><div class="stat-label">Persen</div><div id="rkPersen" class="stat-value">–</div></div>
+      <div class="stat-card"><span class="stat-accent bg-emerald-500"></span><div class="stat-label">Hadir</div><div id="rkHadir" class="stat-value">–</div></div>
+      <div class="stat-card"><span class="stat-accent bg-amber-500"></span><div class="stat-label">Izin</div><div id="rkIzin" class="stat-value">–</div></div>
+      <div class="stat-card"><span class="stat-accent bg-rose-500"></span><div class="stat-label">Tidak</div><div id="rkTidak" class="stat-value">–</div></div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" id="rkExcel" class="btn btn-primary" disabled>⬇️ Unduh Excel</button>
+      <button type="button" id="rkCetak" class="btn btn-secondary" disabled>🖨️ Cetak / PDF</button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" id="rkTabOrang" role="tab" aria-selected="true" class="tab tab-active">👤 Per orang</button>
+      <button type="button" id="rkTabAgenda" role="tab" aria-selected="false" class="tab">📅 Per agenda</button>
+    </div>
+    <div id="rkDaftar" class="space-y-2"><div class="card empty-state">Memuat rekap…</div></div>
+  </div>
+</AppLayout>
+
+<style is:global>
+  #rkDokumen { display: none; }
+  @media print {
+    @page { size: A4; margin: 1.4cm; }
+    body.cetak-rekap { background: #fff !important; min-height: 0 !important; }
+    body.cetak-rekap > *:not(#rkDokumen) { display: none !important; }
+    body.cetak-rekap > #rkDokumen { display: block; color: #000; font: 10pt Arial, sans-serif; }
+    #rkDokumen h1 { font-size: 15pt; font-weight: 700; margin: 0 0 2pt; }
+    #rkDokumen h2 { font-size: 11pt; font-weight: 700; margin: 12pt 0 4pt; break-after: avoid; }
+    #rkDokumen table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+    #rkDokumen th, #rkDokumen td { border: 1px solid #555; padding: 2pt 4pt; text-align: left; vertical-align: top; }
+    #rkDokumen tr { break-inside: avoid; }
+  }
+</style>
+
+<script>
+  import { jamWib, jenisAgenda, kelompokkan, ringkas, susunBaris, tanggalId, type Baris, type DataRekap } from '../lib/rekap';
+  import { excelRekap, htmlCetak } from '../lib/rekap-unduh';
+
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
+  const nilai = (s: string) => $<HTMLInputElement>(s).value;
+
+  let data: DataRekap | null = null;
+  let tab: 'orang' | 'agenda' = 'orang';
+  let terbuka = '';
+  const dipilih = new Set<string>();
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, kelas = '', teks = '') {
+    const e = document.createElement(tag);
+    if (kelas) e.className = kelas;
+    if (teks) e.textContent = teks;
+    return e;
+  }
+
+  const WARNA: Record<string, string> = { Hadir: 'badge-emerald', Izin: 'badge-amber', 'Tidak hadir': 'badge-rose', 'Belum absen': 'badge-slate', 'Belum diabsen': 'badge-slate' };
+
+  // ---------- Saringan ----------
+  function orangTerpilih() {
+    const d = data!;
+    const siapa = d.lingkup === 'sendiri' ? '' : nilai('#rkSiapa');
+    if (siapa === 'pengurus') return d.anggota.filter((o) => o.jabatan);
+    if (siapa === 'pilih') return d.anggota.filter((o) => dipilih.has(o.id));
+    if (siapa.startsWith('k:')) return d.anggota.filter((o) => o.kelompok === siapa.slice(2));
+    return d.anggota;
+  }
+
+  function barisTersaring(): Baris[] {
+    const d = data!;
+    const dari = nilai('#rkDari');
+    const sampai = nilai('#rkSampai');
+    const jenis = nilai('#rkJenis');
+    const satu = nilai('#rkAgenda');
+    const agenda = d.agenda.filter(
+      (a) => (!dari || a.tanggal >= dari) && (!sampai || a.tanggal <= sampai) && (!jenis || jenisAgenda(a) === jenis) && (!satu || a.id === satu),
+    );
+    return susunBaris(agenda, orangTerpilih(), d.catatan, d.hariIni);
+  }
+
+  function keterangan(): string {
+    const d = data!;
+    const bagian: string[] = [];
+    const dari = nilai('#rkDari');
+    const sampai = nilai('#rkSampai');
+    bagian.push(dari || sampai ? `Periode ${dari ? tanggalId(dari) : 'awal'} – ${sampai ? tanggalId(sampai) : 'sekarang'}` : 'Semua periode');
+    const satu = d.agenda.find((a) => a.id === nilai('#rkAgenda'));
+    if (satu) bagian.push(`Agenda: ${satu.judul}`);
+    else if (nilai('#rkJenis')) bagian.push(`Agenda ${nilai('#rkJenis').toLowerCase()}`);
+    const orang = orangTerpilih();
+    const siapa = d.lingkup === 'sendiri' ? '' : $<HTMLSelectElement>('#rkSiapa').selectedOptions[0]?.textContent ?? '';
+    bagian.push(orang.length === 1 ? orang[0].nama : siapa || `${orang.length} orang`);
+    bagian.push(`dibuat ${tanggalId(d.hariIni)}`);
+    return bagian.join(' · ');
+  }
+
+  // ---------- Daftar ----------
+  function kartu(kunci: string, judul: string, sub: string, baris: Baris[], rincian: () => HTMLElement) {
+    const r = ringkas(baris);
+    const kotak = el('div', 'surface-muted space-y-2 p-3');
+    const kepala = el('button', 'flex w-full items-center justify-between gap-3 text-left');
+    kepala.type = 'button';
+    kepala.setAttribute('aria-expanded', String(terbuka === kunci));
+    const kiri = el('span', 'min-w-0');
+    kiri.append(el('span', 'block text-sm font-bold text-slate-900 dark:text-white', judul), el('span', 'block text-xs text-slate-500 dark:text-slate-400', sub));
+    const kanan = el('span', 'shrink-0 text-right');
+    kanan.append(
+      el('span', 'block text-base font-extrabold text-indigo-600 dark:text-indigo-400', r.dihitung ? r.persen + '%' : '–'),
+      el('span', 'block text-[11px] text-slate-500 dark:text-slate-400', `H ${r.hadir} · I ${r.izin} · T ${r.tidak}`),
+    );
+    kepala.append(kiri, kanan);
+    kepala.addEventListener('click', () => {
+      terbuka = terbuka === kunci ? '' : kunci;
+      gambar();
+    });
+    kotak.append(kepala);
+    if (terbuka === kunci) kotak.append(rincian());
+    return kotak;
+  }
+
+  function barisStatus(judul: string, sub: string, b: Baris) {
+    const li = el('div', 'flex items-center justify-between gap-2 border-t border-slate-200 pt-1.5 text-sm dark:border-slate-700');
+    const kiri = el('div', 'min-w-0');
+    kiri.append(el('div', 'text-slate-800 dark:text-slate-200', judul), el('div', 'text-xs text-slate-400', sub));
+    li.append(kiri, el('span', `badge shrink-0 ${WARNA[b.status]}`, b.status + (b.waktu ? ` ${jamWib(b.waktu)}` : '')));
+    return li;
+  }
+
+  function rincianOrang(baris: Baris[]) {
+    const kotak = el('div', 'space-y-1.5');
+    const unduhSatu = el('button', 'btn btn-secondary btn-sm', '⬇️ Unduh Excel orang ini');
+    unduhSatu.type = 'button';
+    unduhSatu.addEventListener('click', () => unduh(baris, `${baris[0].orang.nama} · dibuat ${tanggalId(data!.hariIni)}`, baris[0].orang.nama));
+    kotak.append(unduhSatu);
+    [...baris]
+      .sort((a, b) => b.agenda.tanggal.localeCompare(a.agenda.tanggal))
+      .forEach((b) => kotak.append(barisStatus(b.agenda.judul, `${tanggalId(b.agenda.tanggal)} · ${jenisAgenda(b.agenda)}`, b)));
+    return kotak;
+  }
+
+  function rincianAgenda(baris: Baris[]) {
+    const a = baris[0].agenda;
+    const kotak = el('div', 'space-y-1.5');
+    const info: [string, string][] = [['Tempat', a.tempat], ['Pengajar', a.pengajar], ['Pelaksanaan', a.pelaksanaan || 'Belum dilaporkan'], ['Materi', a.materi], ['Catatan', a.catatan], ['Saran', a.saran]];
+    info.filter(([, v]) => v).forEach(([k, v]) => {
+      const p = el('p', 'whitespace-pre-wrap text-xs text-slate-600 dark:text-slate-300');
+      p.append(el('b', '', k + ': '), document.createTextNode(v));
+      kotak.append(p);
+    });
+    const urutan = ['Hadir', 'Izin', 'Tidak hadir', 'Belum absen', 'Belum diabsen'];
+    [...baris]
+      .sort((x, y) => urutan.indexOf(x.status) - urutan.indexOf(y.status) || x.orang.nama.localeCompare(y.orang.nama, 'id'))
+      .forEach((b) => kotak.append(barisStatus(b.orang.nama, b.orang.kelompok, b)));
+    return kotak;
+  }
+
+  function gambar() {
+    if (!data) return;
+    const baris = barisTersaring();
+    const r = ringkas(baris);
+    $('#rkPersen').textContent = r.dihitung ? r.persen + '%' : '–';
+    $('#rkHadir').textContent = String(r.hadir);
+    $('#rkIzin').textContent = String(r.izin);
+    $('#rkTidak').textContent = String(r.tidak);
+    $<HTMLButtonElement>('#rkExcel').disabled = !baris.length;
+    $<HTMLButtonElement>('#rkCetak').disabled = !baris.length;
+
+    let isi: HTMLElement[];
+    if (tab === 'orang') {
+      isi = [...kelompokkan(baris, (b) => b.orang.id).values()]
+        .sort((a, b) => a[0].orang.nama.localeCompare(b[0].orang.nama, 'id'))
+        .map((list) => {
+          const o = list[0].orang;
+          return kartu('o:' + o.id, o.nama, [o.kelompok, o.jabatan].filter(Boolean).join(' · '), list, () => rincianOrang(list));
+        });
+    } else {
+      isi = [...kelompokkan(baris, (b) => b.agenda.id).values()]
+        .sort((a, b) => b[0].agenda.tanggal.localeCompare(a[0].agenda.tanggal))
+        .map((list) => {
+          const a = list[0].agenda;
+          const sub = `${tanggalId(a.tanggal)} · ${jenisAgenda(a)}${a.diabsen ? '' : ' · belum diabsen'}`;
+          return kartu('a:' + a.id, a.judul, sub, list, () => rincianAgenda(list));
+        });
+    }
+    const kosong = nilai('#rkSiapa') === 'pilih' && !dipilih.size ? 'Centang dulu nama yang mau dilihat.' : 'Belum ada data kehadiran untuk pilihan ini.';
+    $('#rkDaftar').replaceChildren(...(isi.length ? isi : [el('div', 'card empty-state', kosong)]));
+  }
+
+  // ---------- Pilih beberapa orang ----------
+  function gambarPilih() {
+    const d = data!;
+    const q = nilai('#rkCari').trim().toLowerCase();
+    $('#rkTerpilih').replaceChildren(
+      ...d.anggota.filter((o) => dipilih.has(o.id)).map((o) => {
+        const c = el('button', 'chip chip-active', o.nama + ' ✕');
+        c.type = 'button';
+        c.addEventListener('click', () => {
+          dipilih.delete(o.id);
+          gambarPilih();
+          gambar();
+        });
+        return c;
+      }),
+    );
+    $('#rkHasil').replaceChildren(
+      ...d.anggota
+        .filter((o) => !q || o.nama.toLowerCase().includes(q) || o.id.toLowerCase().includes(q))
+        .slice(0, 40)
+        .map((o) => {
+          const l = el('label', 'flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800');
+          const c = el('input', 'size-4 shrink-0 accent-indigo-600');
+          c.type = 'checkbox';
+          c.checked = dipilih.has(o.id);
+          c.addEventListener('change', () => {
+            c.checked ? dipilih.add(o.id) : dipilih.delete(o.id);
+            gambarPilih();
+            gambar();
+          });
+          l.append(c, el('span', 'min-w-0 flex-1 truncate', o.nama), el('span', 'shrink-0 text-xs text-slate-400', o.kelompok));
+          return l;
+        }),
+    );
+  }
+
+  // ---------- Unduh ----------
+  function unduh(baris: Baris[], ket: string, nama: string) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([excelRekap(baris, ket) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `rekap-kehadiran-${nama.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'semua'}-${data!.hariIni}.xlsx`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  }
+
+  $('#rkExcel').addEventListener('click', () => {
+    const orang = orangTerpilih();
+    const nama = orang.length === 1 ? orang[0].nama : data!.lingkup === 'sendiri' ? '' : $<HTMLSelectElement>('#rkSiapa').selectedOptions[0]?.textContent ?? '';
+    unduh(barisTersaring(), keterangan(), nama);
+  });
+  $('#rkCetak').addEventListener('click', () => window.print());
+  // Cetak: susun dokumen di <body> supaya hanya rekapnya yang tercetak (juga berlaku untuk Ctrl+P)
+  window.addEventListener('beforeprint', () => {
+    if (!data) return;
+    document.getElementById('rkDokumen')?.remove();
+    const wadah = el('div');
+    wadah.id = 'rkDokumen';
+    wadah.innerHTML = htmlCetak(barisTersaring(), keterangan());
+    document.body.append(wadah);
+    document.body.classList.add('cetak-rekap');
+  });
+  window.addEventListener('afterprint', () => {
+    document.getElementById('rkDokumen')?.remove();
+    document.body.classList.remove('cetak-rekap');
+  });
+
+  // ---------- Kejadian ----------
+  ['#rkDari', '#rkSampai', '#rkJenis', '#rkAgenda'].forEach((s) => $(s).addEventListener('change', gambar));
+  $('#rkSiapa').addEventListener('change', () => {
+    const pilih = nilai('#rkSiapa') === 'pilih';
+    $('#rkPilih').classList.toggle('hidden', !pilih);
+    if (pilih) gambarPilih();
+    gambar();
+  });
+  $('#rkCari').addEventListener('input', gambarPilih);
+  const gantiTab = (t: 'orang' | 'agenda') => {
+    tab = t;
+    terbuka = '';
+    for (const [id, aktif] of [['#rkTabOrang', t === 'orang'], ['#rkTabAgenda', t === 'agenda']] as const) {
+      $(id).className = aktif ? 'tab tab-active' : 'tab';
+      $(id).setAttribute('aria-selected', String(aktif));
+    }
+    gambar();
+  };
+  $('#rkTabOrang').addEventListener('click', () => gantiTab('orang'));
+  $('#rkTabAgenda').addEventListener('click', () => gantiTab('agenda'));
+
+  function gagal(teks: string) {
+    $('#rkPesan').textContent = teks;
+    $('#rkPesan').className = 'alert alert-error';
+    $('#rkDaftar').replaceChildren();
+  }
+
+  async function muat() {
+    try {
+      const res = await fetch('/api/rekap');
+      if (res.status === 401) return void (location.href = '/');
+      const h = await res.json();
+      if (!h.ok) return gagal(h.pesan || 'Gagal memuat rekap.');
+      data = h as DataRekap;
+    } catch {
+      return gagal('Gagal memuat rekap. Periksa koneksi internet.');
+    }
+    const sudah = susunBaris(data.agenda, data.anggota, data.catatan, data.hariIni);
+    const ada = new Set(sudah.map((b) => b.agenda.id));
+    $<HTMLSelectElement>('#rkAgenda').append(...data.agenda.filter((a) => ada.has(a.id)).map((a) => new Option(`${tanggalId(a.tanggal)} — ${a.judul}`, a.id)));
+
+    if (data.lingkup !== 'sendiri') {
+      const sel = $<HTMLSelectElement>('#rkSiapa');
+      const kelompok = [...new Set(data.anggota.map((o) => o.kelompok))].sort();
+      sel.append(new Option(data.lingkup === 'kelompok' ? `Kelompok ${data.kelompok}` : 'Semua orang', ''));
+      if (data.lingkup === 'semua') sel.append(...kelompok.map((k) => new Option(`Kelompok ${k}`, 'k:' + k)));
+      sel.append(new Option('Pengurus', 'pengurus'), new Option('Pilih orang…', 'pilih'));
+      $('#rkKotakOrang').classList.remove('hidden');
+      // Dibuka dari tautan satu orang (?id=)
+      const id = new URLSearchParams(location.search).get('id');
+      if (id && data.anggota.some((o) => o.id === id)) {
+        dipilih.add(id);
+        sel.value = 'pilih';
+        $('#rkPilih').classList.remove('hidden');
+        gambarPilih();
+        terbuka = 'o:' + id;
+      }
+    } else if (data.anggota[0]) {
+      terbuka = 'o:' + data.anggota[0].id;
+    }
+    gambar();
+  }
+  muat();
+</script>
