@@ -9,15 +9,9 @@ import { ambilData, type Akun, type DataSheets } from './sheets';
 const COOKIE = 'mm_sesi';
 const HARI = 24 * 60 * 60 * 1000;
 
-/** Admin & pengurus inti: akses semua panel */
-export const INTI = ['Admin', 'Ketua Umum', 'Wakil Ketua'];
-export const PENGURUS = [...INTI, 'Ketua', 'Sekretaris', 'Bendahara'];
-/** Tugas mengingatkan anggota & menghubungi pengajar; tidak ikut mengurus proposal */
-export const PENEROBOS = 'Penerobos';
+import { aksesDari, bisaPanel, punya, type Panel } from './akses';
+export * from './akses';
 
-// Peran bisa rangkap, dipisah koma di kolom Role, mis. "Ketua, Sekretaris"
-export const peranDari = (a: Akun) => String(a.Role || a.role || 'User').split(',').map((r) => r.trim()).filter(Boolean);
-export const punya = (a: Akun, boleh: string[]) => peranDari(a).some((r) => boleh.includes(r));
 export const idDari = (a: Akun) => String(a.ID_User || a.id_user || '').trim();
 export const kelompokDari = (a: Akun) => String(a.Kelompok || a.NamaKelompok || a.Nama_Kelompok || a.kelompok || '').trim();
 export const passwordDari = (a: Akun) => String(a.Password || a.password || '').trim();
@@ -28,6 +22,7 @@ export const profil = (a: Akun) => ({
   nama: String(a.Nama || a.nama || 'Muda Mudi'),
   role: String(a.Role || a.role || 'User'),
   kelompok: kelompokDari(a),
+  akses: aksesDari(a).join(','),
 });
 
 export const rahasiaSesi = () => bacaEnv('SESSION_SECRET') || bacaEnv('CRON_SECRET');
@@ -84,13 +79,14 @@ export async function bacaSesi(cookies: AstroCookies, maksUmur = 0): Promise<Ses
 
 /**
  * Penjaga halaman (dipakai di frontmatter): kembalikan sesi, atau Response untuk langsung dikembalikan
- * (belum login / peran tidak cocok -> halaman login).
+ * (belum login / peran tidak cocok -> halaman login). `boleh`: nama panel, atau daftar jabatan.
  */
-export async function jagaHalaman(cookies: AstroCookies, boleh?: string[], maksUmur = 0): Promise<Sesi | Response> {
+export async function jagaHalaman(cookies: AstroCookies, boleh?: Panel | string[], maksUmur = 0): Promise<Sesi | Response> {
   const keLogin = () => new Response(null, { status: 302, headers: { Location: '/' } });
   try {
     const sesi = await bacaSesi(cookies, maksUmur);
-    if (!sesi || (boleh && !punya(sesi.akun, boleh))) return keLogin();
+    const ditolak = (s: Sesi) => (typeof boleh === 'string' ? !bisaPanel(s.akun, boleh) : !!boleh && !punya(s.akun, boleh));
+    if (!sesi || ditolak(sesi)) return keLogin();
     return sesi;
   } catch (e) {
     console.error('[sesi]', (e as Error).message);

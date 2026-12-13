@@ -1,8 +1,9 @@
 ---
 import '../styles/global.css';
 import NotifPengingat from '../components/NotifPengingat.astro';
+import { PANEL as DAFTAR_PANEL } from '../lib/akses';
 
-export type Role = 'admin' | 'ketua' | 'sekretaris' | 'bendahara' | 'user' | 'pengurus' | 'notif' | 'proposal' | 'penerobos';
+export type Role = 'admin' | 'ketua' | 'sekretaris' | 'bendahara' | 'user' | 'pengurus' | 'notif' | 'proposal' | 'penerobos' | 'akses';
 
 interface Props {
   title: string;
@@ -39,6 +40,7 @@ const ROLES: Record<Role, { label: string; panel: string; badge: string; dot: st
   notif:      { label: 'Pengurus',   panel: 'Kirim Notifikasi', badge: 'badge-violet', dot: 'bg-violet-500', avatar: 'from-violet-500 to-indigo-500' },
   penerobos:  { label: 'Penerobos',  panel: 'Panel Penerobos',  badge: 'badge-amber',   dot: 'bg-amber-500',   avatar: 'from-amber-500 to-orange-500' },
   proposal:   { label: 'Pengurus',   panel: 'Proposal Kegiatan', badge: 'badge-indigo', dot: 'bg-indigo-500', avatar: 'from-indigo-500 to-violet-500' },
+  akses:      { label: 'Ketua Umum', panel: 'Hak Akses',        badge: 'badge-rose',    dot: 'bg-rose-500',    avatar: 'from-rose-500 to-orange-500' },
   pengurus:   { label: 'Pengurus',   panel: 'Buku Induk',       badge: 'badge-amber',   dot: 'bg-amber-500',   avatar: 'from-amber-500 to-orange-500' },
 };
 
@@ -114,15 +116,24 @@ const hasHeroActions = Astro.slots.has('hero-actions');
             <span id="appRoleSwitchText"></span>
           </a>
           <!-- Menu pindah panel untuk pengurus inti (Ketua Umum / Wakil Ketua): akses semua panel -->
-          <div id="appPanelMenu" class="relative hidden">
+          <div id="appPanelMenu" data-panel={JSON.stringify(Object.fromEntries(DAFTAR_PANEL.map((p) => [p.kunci, p.jabatan])))} class="relative hidden">
             <button type="button" id="appPanelMenuBtn" class="btn btn-secondary h-10 px-3 text-xs sm:text-sm" aria-haspopup="menu" aria-expanded="false" aria-controls="appPanelMenuList">
               <svg class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6Zm0 9.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6Zm0 9.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z"></path></svg>
-              <span class="hidden sm:inline">Pindah Panel</span><span class="sm:hidden">Panel</span>
-              <svg class="size-3.5 shrink-0 opacity-70" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"></path></svg>
+              <span class="hidden sm:inline">Pindah Panel</span><span class="sr-only sm:hidden">Panel</span>
+              <svg class="hidden size-3.5 shrink-0 opacity-70 sm:block" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"></path></svg>
             </button>
             <div id="appPanelMenuList" role="menu" class="absolute right-0 top-full z-50 mt-2 hidden w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/40"></div>
           </div>
           <slot name="header-actions" />
+
+          <!-- Lonceng: riwayat yang dilakukan pengurus (diisi script, hanya untuk yang punya panel) -->
+          <div id="appLonceng" class="relative hidden">
+            <button type="button" id="appLoncengBtn" class="icon-btn relative" aria-label="Riwayat aktivitas" aria-haspopup="true" aria-expanded="false" aria-controls="appLoncengList">
+              <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"></path></svg>
+              <span id="appLoncengAngka" class="absolute -top-1 -right-1 hidden min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] leading-[18px] font-bold text-white"></span>
+            </button>
+            <div id="appLoncengList" class="fixed inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-50 hidden max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/40"></div>
+          </div>
 
           {roleCfg && nama && (
             <div class="hidden items-center gap-2.5 rounded-xl border border-slate-200 bg-white py-1 pr-3 pl-1 md:flex dark:border-slate-800 dark:bg-slate-900">
@@ -221,16 +232,42 @@ const hasHeroActions = Astro.slots.has('hero-actions');
         var menuBtn = document.getElementById('appPanelMenuBtn');
         var menuList = document.getElementById('appPanelMenuList');
         if (!link || !label || !menu || !menuBtn || !menuList) return;
-        var akun = null;
-        try {
-          akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
-        } catch (e) { akun = null; }
+        var JABATAN = JSON.parse(menu.getAttribute('data-panel') || '{}');
+
+        function setMenu(buka) {
+          menuList.classList.toggle('hidden', !buka);
+          menuBtn.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        }
+        menuBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          setMenu(menuList.classList.contains('hidden'));
+        });
+        document.addEventListener('click', function (e) {
+          if (!menu.contains(e.target)) setMenu(false);
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') setMenu(false);
+        });
+
+        function bacaAkun() {
+          try {
+            return JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
+          } catch (e) { return null; }
+        }
+
+        function susunMenu() {
+        var akun = bacaAkun();
+        menu.classList.add('hidden');
+        link.classList.add('hidden');
+        link.classList.remove('inline-flex');
         if (!akun || !akun.id) return;
 
         var role = String(akun.role || '').trim();
         // Peran bisa rangkap, dipisah koma, mis. "Ketua, Sekretaris"
         var peran = role.split(',').map(function (r) { return r.trim(); }).filter(Boolean);
         function punya(r) { return peran.indexOf(r) > -1; }
+        var izin = String(akun.akses || '').split(',');
+        function bisa(p) { return (JABATAN[p] || []).some(punya) || izin.indexOf(p) > -1; }
         var nama = encodeURIComponent(akun.nama || '');
         var KELOMPOK = ['Manukan 1', 'Manukan 2', 'Candi Lontar', 'Wonorejo'];
         var INTI = ['Ketua Umum', 'Wakil Ketua'];
@@ -247,24 +284,28 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           notif: { page: 'notif', label: 'Kirim Notifikasi', url: '/kirim-notif?nama=' + nama },
           penerobos: { page: 'penerobos', label: 'Panel Penerobos', url: '/penerobos?nama=' + nama },
           proposal: { page: 'proposal', label: 'Proposal Kegiatan', url: '/proposal?nama=' + nama },
+          akses: { page: 'akses', label: '🔑 Hak Akses', url: '/akses?nama=' + nama },
           bukuInduk: { page: 'pengurus', label: 'Buku Induk (Excel)', url: '/buku-induk?nama=' + nama }
         };
 
         var tujuan;
         if (isInti) {
           tujuan = [absensi, PANEL.admin, PANEL.sekretaris, PANEL.bendahara].concat(KELOMPOK.map(ketuaPanel), [PANEL.bukuInduk, PANEL.penerobos, PANEL.notif, PANEL.proposal]);
+          if (punya('Ketua Umum')) tujuan.push(PANEL.akses);
         } else {
           tujuan = [absensi];
-          if (punya('Ketua')) {
+          if (bisa('absen')) tujuan.push(PANEL.admin);
+          if (bisa('ketua')) {
             var pk = ketuaPanel(akun.kelompok || '');
             pk.label = 'Panel Ketua';
             tujuan.push(pk);
           }
-          if (punya('Sekretaris')) tujuan.push(PANEL.sekretaris);
-          if (punya('Bendahara')) tujuan.push(PANEL.bendahara);
+          if (bisa('sekretaris')) tujuan.push(PANEL.sekretaris);
+          if (bisa('bendahara')) tujuan.push(PANEL.bendahara);
           if (punya('Ketua')) tujuan.push(PANEL.bukuInduk);
-          if (punya('Penerobos')) tujuan.push(PANEL.penerobos, PANEL.notif);
-          if (['Ketua', 'Sekretaris', 'Bendahara'].some(punya)) tujuan.push(PANEL.proposal);
+          if (bisa('penerobos')) tujuan.push(PANEL.penerobos);
+          if (bisa('notif')) tujuan.push(PANEL.notif);
+          if (bisa('proposal')) tujuan.push(PANEL.proposal);
           if (tujuan.length === 1) return;
         }
 
@@ -302,21 +343,87 @@ const hasHeroActions = Astro.slots.has('hero-actions');
           a.textContent = t.label;
           menuList.appendChild(a);
         });
-        function setMenu(buka) {
-          menuList.classList.toggle('hidden', !buka);
-          menuBtn.setAttribute('aria-expanded', buka ? 'true' : 'false');
-        }
-        menuBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          setMenu(menuList.classList.contains('hidden'));
-        });
-        document.addEventListener('click', function (e) {
-          if (!menu.contains(e.target)) setMenu(false);
-        });
-        document.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape') setMenu(false);
-        });
         menu.classList.remove('hidden');
+        }
+        susunMenu();
+
+        // Riwayat aktivitas + jabatan terbaru dari server
+        var lonceng = document.getElementById('appLonceng');
+        var lBtn = document.getElementById('appLoncengBtn');
+        var lList = document.getElementById('appLoncengList');
+        var lAngka = document.getElementById('appLoncengAngka');
+        var awal = bacaAkun();
+        if (!lonceng || !awal || !awal.id) return;
+
+        fetch('/api/aktivitas').then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+          if (!h || !h.akun || h.akun.id !== awal.id) return;
+          if (h.akun.role !== awal.role || (h.akun.akses || '') !== (awal.akses || '')) {
+            [sessionStorage, localStorage].forEach(function (s) {
+              try {
+                var d = JSON.parse(s.getItem('mm_login_data') || 'null');
+                if (d && d.id === h.akun.id) s.setItem('mm_login_data', JSON.stringify(Object.assign(d, h.akun)));
+              } catch (e) {}
+            });
+            susunMenu();
+          }
+          if (h.daftar) isiLonceng(h.daftar, h.akun.id);
+        }).catch(function () {});
+
+        function isiLonceng(daftar, idSaya) {
+          var KUNCI = 'mm_riwayat_dibaca_' + idSaya;
+          var dibaca = localStorage.getItem(KUNCI) || '';
+          var baru = daftar.filter(function (x) { return x.waktu > dibaca && x.oleh_id !== idSaya; }).length;
+          lAngka.textContent = baru > 9 ? '9+' : String(baru);
+          lAngka.classList.toggle('hidden', !baru);
+          var IKON = { proposal: '📝', absensi: '✅', agenda: '📅', laporan: '📋', keuangan: '💰', anggota: '👤', penerobos: '📣', notif: '📨', akses: '🔑' };
+
+          function el(kelas, teks) {
+            var e = document.createElement('div');
+            e.className = kelas;
+            if (teks) e.textContent = teks;
+            return e;
+          }
+          function waktu(iso) {
+            return new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+          }
+          function gambar(sejak) {
+            lList.replaceChildren(el('px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase', 'Riwayat aktivitas'));
+            if (!daftar.length) lList.appendChild(el('px-3 py-4 text-sm text-slate-400', 'Belum ada aktivitas.'));
+            daftar.forEach(function (x) {
+              var baris = el('flex gap-2.5 rounded-lg px-3 py-2 text-sm' + (x.waktu > sejak && x.oleh_id !== idSaya ? ' bg-indigo-50 dark:bg-indigo-500/10' : ''));
+              baris.appendChild(el('shrink-0', IKON[x.jenis] || '•'));
+              var isi = el('min-w-0 text-slate-700 dark:text-slate-200');
+              var b = document.createElement('b');
+              b.textContent = x.oleh_id === idSaya ? 'Kamu' : x.oleh;
+              isi.appendChild(b);
+              isi.appendChild(document.createTextNode(' ' + x.pesan));
+              isi.appendChild(el('text-xs text-slate-400', waktu(x.waktu)));
+              baris.appendChild(isi);
+              lList.appendChild(baris);
+            });
+          }
+          function buka(ya) {
+            if (ya) {
+              gambar(dibaca);
+              if (daftar.length) dibaca = daftar[0].waktu;
+              localStorage.setItem(KUNCI, dibaca);
+              lAngka.classList.add('hidden');
+            }
+            lList.classList.toggle('hidden', !ya);
+            lBtn.setAttribute('aria-expanded', ya ? 'true' : 'false');
+          }
+          lBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            buka(lList.classList.contains('hidden'));
+          });
+          document.addEventListener('click', function (e) {
+            if (!lonceng.contains(e.target)) buka(false);
+          });
+          document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') buka(false);
+          });
+          lonceng.classList.remove('hidden');
+        }
       })();
 
       // Lepas HP dari pengingat akun ini saat keluar (mis. HP dipinjam orang lain)

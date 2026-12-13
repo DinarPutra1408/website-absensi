@@ -277,7 +277,7 @@ import AppLayout from '../layouts/AppLayout.astro';
           const data = await response.json().catch(() => ({}));
 
           if (response.ok && data.ok) {
-            mintaTiketNotif(data.akun.id, data.akun.role, password, rememberMe);
+            mintaTiketNotif(data.akun, password, rememberMe);
             showCardModal(data.akun, rememberMe);
           } else if (response.status === 401) {
             loadingBox.style.display = 'none';
@@ -298,11 +298,11 @@ import AppLayout from '../layouts/AppLayout.astro';
     }
 
     // Pengirim notifikasi dapat "tiket" saat login, supaya tidak ketik password lagi
-    function mintaTiketNotif(id, role, password, ingat) {
+    function mintaTiketNotif({ id, role, akses }, password, ingat) {
       localStorage.removeItem('mm_tiket_notif');
       sessionStorage.removeItem('mm_tiket_notif');
       const boleh = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Penerobos'];
-      if (!daftarPeran(role).some(r => boleh.includes(r))) return;
+      if (!daftarPeran(role).some(r => boleh.includes(r)) && !String(akses || '').split(',').includes('notif')) return;
       fetch('/api/notif/kirim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

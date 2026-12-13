@@ -1,11 +1,14 @@
 ---
 // PENTING: Semua import WAJIB berada di paling atas agar tidak error esbuild
 import AppLayout from '../../layouts/AppLayout.astro';
-import { INTI, jagaHalaman } from '../../lib/sesi';
+import { daftarAgenda, hariJakarta } from '../../lib/agenda';
+import { bisaPanel, jagaHalaman } from '../../lib/sesi';
 
-const sesi = await jagaHalaman(Astro.cookies, INTI);
+const sesi = await jagaHalaman(Astro.cookies, 'absen');
 if (sesi instanceof Response) return sesi;
 const adminNama = Astro.url.searchParams.get('nama') || 'Admin';
+const agenda = daftarAgenda(sesi.data);
+const hariIni = hariJakarta();
 
 let databaseSemuaUser = []; 
 let totalMudaMudiAktif = 0; 
@@ -43,7 +46,8 @@ try {
       kelompok: u.Kelompok || u.NamaKelompok || u.Nama_Kelompok || u.kelompok || '-',
       gender: u.Gender || u.gender || 'Laki-laki',
       statusAnggota: String(u.Status_Anggota ?? '').trim() || 'Aktif',
-      aktif: isAktif(u)
+      aktif: isAktif(u),
+      total: Number(u.Total_Hadir) || 0
     }));
 
     // Ambil data yang Hadir ATAU Izin untuk ditampilkan di tabel
@@ -78,7 +82,7 @@ try {
   role="admin"
   nama={adminNama}
   heading="Panel Absensi"
-  subheading="Catat kehadiran, kelola anggota, dan kirim rekap harian."
+  subheading="Pilih agenda, catat kehadiran, dan kirim rekapnya."
 >
   <Fragment slot="head">
     <script is:inline src="https://unpkg.com/html5-qrcode"></script>
@@ -101,30 +105,48 @@ try {
       <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
       Refresh
     </button>
-    <a href="/kirim-notif" class="btn btn-secondary">📨 Kirim Notifikasi</a>
+    {bisaPanel(sesi.akun, 'notif') && <a href="/kirim-notif" class="btn btn-secondary">📨 Kirim Notifikasi</a>}
     <button id="btnKirimWA" type="button" class="btn btn-whatsapp">📲 Kirim Rekap WA</button>
     <button id="btnResetMassalHariIni" type="button" class="btn btn-danger-soft">⚠️ Reset Hari Ini</button>
   </Fragment>
 
-  <div id="adminDashboard" data-api="/api/sheets" class="space-y-4 sm:space-y-6">
+  <div id="adminDashboard" data-api="/api/sheets" data-hari-ini={hariIni} class="space-y-4 sm:space-y-6">
+
+    <!-- AGENDA YANG DIABSEN -->
+    <section class="card card-body space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="stat-label">Absen untuk agenda</div>
+          <div id="judulAgenda" class="text-base font-extrabold text-slate-900 dark:text-white">Memuat…</div>
+          <div id="ketAgenda" class="text-xs text-slate-500 dark:text-slate-400"></div>
+        </div>
+        <button type="button" id="btnGantiAgenda" class="btn btn-secondary btn-sm hidden shrink-0">Ganti agenda</button>
+      </div>
+      <div id="pesanAgenda" class="alert hidden" aria-live="polite"></div>
+      <div id="kotakPilihAgenda" class="hidden space-y-2">
+        <input type="search" id="cariAgenda" class="input" placeholder="Cari agenda (judul, tempat, tanggal)…" autocomplete="off" aria-label="Cari agenda" />
+        <div id="daftarAgenda" class="max-h-64 space-y-1 overflow-y-auto"></div>
+        <button type="button" id="btnTanpaAgenda" class="btn btn-ghost btn-sm">Absen tanpa agenda</button>
+      </div>
+    </section>
 
     <!-- STATISTIK -->
     <div class="grid grid-cols-3 gap-3 sm:gap-4">
       <div class="stat-card">
         <span class="stat-accent bg-indigo-500"></span>
         <div class="stat-label">Rerata Hadir</div>
-        <div class="stat-value">{globalHadirPct}%</div>
-        <div class="mt-0.5 text-[11px] text-slate-400">dari {totalMudaMudiAktif} anggota aktif</div>
+        <div id="statPersen" class="stat-value">{globalHadirPct}%</div>
+        <div id="statDasar" class="mt-0.5 text-[11px] text-slate-400">dari {totalMudaMudiAktif} anggota aktif</div>
       </div>
       <div class="stat-card">
         <span class="stat-accent bg-emerald-500"></span>
         <div class="stat-label">Hadir</div>
-        <div class="stat-value">{totalHadirHariIni} <span class="text-xs font-medium text-slate-400">orang</span></div>
+        <div class="stat-value"><span id="statHadir">{totalHadirHariIni}</span> <span class="text-xs font-medium text-slate-400">orang</span></div>
       </div>
       <div class="stat-card">
         <span class="stat-accent bg-amber-500"></span>
         <div class="stat-label">Izin</div>
-        <div class="stat-value">{totalIzinHariIni} <span class="text-xs font-medium text-slate-400">orang</span></div>
+        <div class="stat-value"><span id="statIzin">{totalIzinHariIni}</span> <span class="text-xs font-medium text-slate-400">orang</span></div>
       </div>
     </div>
 
@@ -222,7 +244,7 @@ try {
     <section class="card overflow-hidden">
       <div class="card-header">
         <div>
-          <h2 class="section-title">Kehadiran &amp; Izin Hari Ini</h2>
+          <h2 id="judulTabel" class="section-title">Kehadiran &amp; Izin</h2>
           <p id="filterStatusLabel" class="mt-1 hidden text-xs font-semibold text-amber-600 dark:text-amber-400">Filter aktif diterapkan</p>
         </div>
 
@@ -259,6 +281,7 @@ try {
               <th>Gender</th>
               <th>Kelompok</th>
               <th>Status</th>
+              <th>Waktu</th>
               <th>Total</th>
               <th class="text-center">Aksi</th>
             </tr>
@@ -306,6 +329,8 @@ try {
     </div>
   </div>
 
+  <div id="toastAbsen" class="hidden" role="status" aria-live="polite"></div>
+  <div id="agenda_payload" data-json={JSON.stringify(agenda)}></div>
   <div id="user_db_payload" data-json={JSON.stringify(databaseSemuaUser)}></div>
   <div id="hadir_hari_ini_payload" data-json={JSON.stringify(awalHadirHariIni)}></div>
 
@@ -329,7 +354,7 @@ try {
           </div>
           <div class="surface-muted p-3 text-center">
             <div id="profilStatusHariIni" class="text-sm font-extrabold">-</div>
-            <div class="stat-label mt-1.5">Status Hari Ini</div>
+            <div id="profilStatusJudul" class="stat-label mt-1.5">Status Hari Ini</div>
           </div>
         </div>
         <div>
@@ -352,454 +377,443 @@ try {
   window.addEventListener('DOMContentLoaded', () => {
     const dashboardEl = document.getElementById('adminDashboard');
     const API_URL = dashboardEl ? dashboardEl.getAttribute('data-api') : '';
+    const HARI_INI = dashboardEl ? dashboardEl.getAttribute('data-hari-ini') : '';
+    const payload = (id) => JSON.parse(document.getElementById(id)?.getAttribute('data-json') || '[]');
 
-    const databaseMudaMudi = JSON.parse(document.getElementById('user_db_payload')?.getAttribute('data-json') || '[]');
-    const masterListHadir = JSON.parse(document.getElementById('hadir_hari_ini_payload')?.getAttribute('data-json') || '[]');
+    const anggota = payload('user_db_payload');
+    const hariIniList = payload('hadir_hari_ini_payload'); // status hari ini, untuk mode tanpa agenda
+    const AGENDA = payload('agenda_payload');
+    const byId = new Map(anggota.map((u) => [String(u.id), u]));
 
-    const deskGender = document.getElementById('desktopFilterGender');
-    const deskKelompok = document.getElementById('desktopFilterKelompok');
+    let pilihan = null; // null = belum dipilih, 'tanpa', atau objek agenda
+    let daftar = []; // baris tabel kehadiran untuk pilihan sekarang
+    let siap = false;
 
-    const mobModal = document.getElementById('mobileFilterModal');
-    const mobContent = document.getElementById('mobileFilterContent');
-    const mobGender = document.getElementById('mobileFilterGender');
-    const mobKelompok = document.getElementById('mobileFilterKelompok');
-    
-    const tbodyDesktop = document.getElementById('bodyTabelHadir');
-    const tbodyMobile = null;
-    const statusLabel = document.getElementById('filterStatusLabel');
+    const $ = (id) => document.getElementById(id);
+    const deskGender = $('desktopFilterGender');
+    const deskKelompok = $('desktopFilterKelompok');
+    const mobModal = $('mobileFilterModal');
+    const mobContent = $('mobileFilterContent');
+    const mobGender = $('mobileFilterGender');
+    const mobKelompok = $('mobileFilterKelompok');
+    const tbody = $('bodyTabelHadir');
+    const statusLabel = $('filterStatusLabel');
 
-    let currentGender = 'Semua';
-    let currentKelompok = 'Semua';
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const jam = (iso) => (iso ? new Date(iso).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' }) : '');
+    const tglPanjang = (s) => (s ? new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Tanpa tanggal');
+    const barisDari = (id) => daftar.find((x) => String(x.ID_User) === String(id));
 
-    // TRIGGER REFRESH HALAMAN MANUAL
-    document.getElementById('btnRefreshHalaman')?.addEventListener('click', () => location.reload());
-
-    // TRIGGER RESET MASSAL
-    document.getElementById('btnResetMassalHariIni')?.addEventListener('click', () => {
-      if (confirm("⚠️ PERINGATAN MASAL:\n\nApakah Anda yakin ingin MENGOSONGKAN daftar kehadiran & izin hari ini?")) {
-        if (confirm("Sekali lagi, pastikan sesi absensi kelas memang sudah selesai. Kosongkan sekarang?")) {
-          triggerAPI({ action: 'clear_all_hari_ini' });
-        }
-      }
-    });
-
-    // TRIGGER KIRIM WA
-    document.getElementById('btnKirimWA')?.addEventListener('click', () => {
-      if(masterListHadir.length === 0) return alert("Belum ada data kehadiran/izin hari ini!");
-      const waText = generateWASummary();
-      window.open(`https://wa.me/?text=${waText}`, '_blank');
-    });
-
-    // FUNGSI GENERATE TEKS WA - WITH PERCENTAGE PER KELOMPOK
-    function generateWASummary() {
-      const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      
-      // Persentase hanya menghitung anggota Aktif (Status_Anggota kosong = Aktif)
-      const aktifById = new Map(databaseMudaMudi.map(u => [u.id, u.aktif !== false]));
-      const isAktifId = (id) => aktifById.get(id) !== false;
-      const totalMudaMudi = databaseMudaMudi.filter(u => u.aktif !== false).length;
-      const totalHadirFisik = masterListHadir.filter(u => u.Status === 'Hadir').length;
-      const totalHadir = masterListHadir.filter(u => u.Status === 'Hadir' && isAktifId(u.ID_User)).length;
-      const totalIzin = masterListHadir.filter(u => u.Status === 'Izin' && isAktifId(u.ID_User)).length;
-      const totalTidakHadir = Math.max(0, totalMudaMudi - totalHadir - totalIzin);
-      
-      const pctHadir = totalMudaMudi > 0 ? Math.round((totalHadir / totalMudaMudi) * 100) : 0;
-      const pctIzin = totalMudaMudi > 0 ? Math.round((totalIzin / totalMudaMudi) * 100) : 0;
-      const pctTidakHadir = totalMudaMudi > 0 ? Math.round((totalTidakHadir / totalMudaMudi) * 100) : 0;
-
-      const kelompokStats = {};
-      databaseMudaMudi.forEach(u => {
-        if (u.aktif === false) return;
-        const k = u.kelompok || 'Lainnya';
-        if (!kelompokStats[k]) kelompokStats[k] = { total: 0, hadir: 0, izin: 0 };
-        kelompokStats[k].total++;
-      });
-
-      masterListHadir.forEach(u => {
-        if (!isAktifId(u.ID_User)) return;
-        const k = u.Kelompok || 'Lainnya';
-        if (!kelompokStats[k]) kelompokStats[k] = { total: 0, hadir: 0, izin: 0 };
-        if (u.Status === 'Hadir') kelompokStats[k].hadir++;
-        else if (u.Status === 'Izin') kelompokStats[k].izin++;
-      });
-
-      const sortedData = [...masterListHadir].sort((a,b) => {
-        if(a.Kelompok !== b.Kelompok) return a.Kelompok.localeCompare(b.Kelompok);
-        return a.Gender.localeCompare(b.Gender);
-      });
-
-      const kelompokMap = {};
-      sortedData.forEach(u => {
-        if(u.Status !== 'Hadir') return;
-        const k = u.Kelompok || 'Lainnya';
-        if(!kelompokMap[k]) kelompokMap[k] = { 'Laki-laki': [], 'Perempuan': [] };
-        const g = u.Gender || 'Laki-laki';
-        kelompokMap[k][g].push(u.Nama);
-      });
-
-      let text = `*REKAP ABSENSI PENGAJIAN*\n`;
-      text += `🗓️ Hari/Tanggal: ${today}\n\n`;
-
-      text += `📊 *RINGKASAN KESELURUHAN:*\n`;
-      text += `Total Muda Mudi Aktif: ${totalMudaMudi} orang\n`;
-      text += `✅ Hadir: ${totalHadir} orang (${pctHadir}%)\n`;
-      text += `📝 Izin: ${totalIzin} orang (${pctIzin}%)\n`;
-      text += `❌ Tidak Hadir: ${totalTidakHadir} orang (${pctTidakHadir}%)\n\n`;
-
-      let noKel = 1;
-      for (const k in kelompokMap) {
-        const stats = kelompokStats[k] || { total: 0, hadir: 0, izin: 0 };
-        const pctKelompok = stats.total > 0 ? Math.round((stats.hadir / stats.total) * 100) : 0;
-
-        text += `*KELOMPOK ${noKel}. ${k}*\n`;
-        text += `📈 Kehadiran: ${stats.hadir}/${stats.total} (${pctKelompok}%)\n\n`;
-
-        text += `Laki-laki :\n`;
-        if (kelompokMap[k]['Laki-laki'].length > 0) {
-          kelompokMap[k]['Laki-laki'].forEach((nama, i) => text += `${i+1}. ${nama}\n`);
-        } else {
-          text += `-\n`;
-        }
-
-        text += `\nPerempuan :\n`;
-        if (kelompokMap[k]['Perempuan'].length > 0) {
-          kelompokMap[k]['Perempuan'].forEach((nama, i) => text += `${i+1}. ${nama}\n`);
-        } else {
-          text += `-\n`;
-        }
-        text += `\n`;
-        noKel++;
-      }
-
-      const listIzin = masterListHadir.filter(u => u.Status === 'Izin');
-      if (listIzin.length > 0) {
-        text += `*LIST IZIN (${listIzin.length} Orang):*\n`;
-        listIzin.forEach((u, i) => text += `${i+1}. ${u.Nama} (${u.Kelompok})\n`);
-        text += `\n`;
-      }
-
-      text += `─────────────────\n`;
-      text += `Total Hadir Fisik: ${totalHadirFisik} Orang.`;
-
-      return encodeURIComponent(text);
+    // Yang dihitung dalam persentase: undangan agenda khusus, selain itu semua anggota aktif
+    function dasarHitung() {
+      if (pilihan && pilihan !== 'tanpa' && pilihan.diundang) return anggota.filter((u) => pilihan.diundang.includes(String(u.id)));
+      return anggota.filter((u) => u.aktif !== false);
     }
 
-    function jalankanExcelFilter() {
-      if (window.innerWidth >= 768) {
-        currentGender = deskGender.value;
-        currentKelompok = deskKelompok.value;
-        mobGender.value = currentGender;
-        mobKelompok.value = currentKelompok;
-      } else {
-        currentGender = mobGender.value;
-        currentKelompok = mobKelompok.value;
-        deskGender.value = currentGender;
-        deskKelompok.value = currentKelompok;
-      }
-
-      if (currentGender !== 'Semua' || currentKelompok !== 'Semua') {
-        statusLabel?.classList.remove('hidden');
-        statusLabel.innerText = `⚠️ Filter: ${currentGender !== 'Semua' ? currentGender : ''} ${currentKelompok !== 'Semua' ? '['+currentKelompok+']' : ''}`;
-      } else {
-        statusLabel?.classList.add('hidden');
-      }
-
-      const dataTerfilter = masterListHadir.filter(item => {
-        const cocokGender = (currentGender === 'Semua' || item.Gender === currentGender);
-        const cocokKelompok = (currentKelompok === 'Semua' || item.Kelompok === currentKelompok);
-        return cocokGender && cocokKelompok;
-      });
-
-      if (dataTerfilter.length === 0) {
-        const adaFilter = currentGender !== 'Semua' || currentKelompok !== 'Semua';
-        if (tbodyDesktop) tbodyDesktop.innerHTML = `<tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-400">${adaFilter ? 'Tidak ada data yang cocok dengan filter.' : 'Belum ada yang hadir atau izin hari ini.'}</td></tr>`;
-        return;
-      }
-
-      // 1. RENDER DESKTOP VIEW
-      if (tbodyDesktop) {
-        tbodyDesktop.innerHTML = dataTerfilter.map(u => {
-          const isIzin = u.Status === 'Izin';
-          const statusBadge = isIzin 
-            ? `<span class="badge badge-amber">Izin</span>`
-            : `<span class="badge badge-emerald">Hadir</span>`;
-          
-          const cancelBtnClass = isIzin ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300' : 'btn-danger-soft';
-          const cancelBtnText = isIzin ? 'Batal Izin' : 'Batal Hadir';
-
-          return `
-          <tr class="text-sm text-slate-700 dark:text-slate-300">
-            <td data-label="ID Kartu" class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">${u.ID_User}</td>
-            <td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">${u.Nama}</td>
-            <td data-label="Gender"><span class="badge ${u.Gender === 'Perempuan' ? 'bg-pink-50 text-pink-700 dark:bg-pink-500/10 dark:text-pink-300' : 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'}">${u.Gender}</span></td>
-            <td data-label="Kelompok" class="font-semibold text-indigo-600 dark:text-indigo-400">${u.Kelompok}</td>
-            <td data-label="Status">${statusBadge}</td>
-            <td data-label="Total" class="whitespace-nowrap">${u.Total_Hadir} hari</td>
-            <td data-label="Aksi" class="text-center">
-              <button type="button" data-id="${u.ID_User}" data-status="${u.Status}" class="btn-batal-absen btn btn-sm ${cancelBtnClass}">${cancelBtnText}</button>
-            </td>
-          </tr>
-        `}).join('');
-      }
-
-      // Re-attach Event Button Batal
-      document.querySelectorAll('.btn-batal-absen').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          const idUser = e.currentTarget.getAttribute('data-id');
-          const status = e.currentTarget.getAttribute('data-status');
-          const msg = status === 'Izin' ? 'Batalkan status izin muda mudi ini?' : 'Batalkan kehadiran muda mudi ini?';
-          if(confirm(msg)) {
-            triggerAPI({ action: 'hapus_absen', id_user: idUser });
-          }
-        });
-      });
+    function toast(teks, ok = true) {
+      const el = $('toastAbsen');
+      el.textContent = (ok ? '✅ ' : '⚠️ ') + teks;
+      el.className = 'fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[65] mx-auto max-w-sm rounded-xl px-4 py-3 text-center text-sm font-bold text-white shadow-xl ' + (ok ? 'bg-emerald-600' : 'bg-rose-600');
+      clearTimeout(toast.waktu);
+      toast.waktu = setTimeout(() => (el.className = 'hidden'), 3500);
     }
 
-    // CONTROLLERS MODAL POP-UP MOBILE
-    function openModalFilter() {
-      mobModal.classList.remove('pointer-events-none', 'opacity-0');
-      mobContent.classList.remove('translate-y-full');
+    // ---------- Pilih agenda ----------
+    function gambarPilihanAgenda() {
+      const q = $('cariAgenda').value.trim().toLowerCase();
+      const cocok = AGENDA.filter((a) => !q || (a.judul + ' ' + a.tempat + ' ' + tglPanjang(a.tanggal)).toLowerCase().includes(q));
+      // Hari ini di atas, lalu yang terbaru
+      cocok.sort((a, b) => Number(b.tanggal === HARI_INI) - Number(a.tanggal === HARI_INI));
+      $('daftarAgenda').innerHTML = cocok.length
+        ? cocok.slice(0, 30).map((a) => `
+            <button type="button" data-agenda="${esc(a.id)}" class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800">
+              <span class="min-w-0"><span class="block truncate text-sm font-bold text-slate-900 dark:text-white">${esc(a.judul)}</span>
+              <span class="block text-xs text-slate-500 dark:text-slate-400">${esc(tglPanjang(a.tanggal))}${a.jam ? ' · ' + esc(a.jam) : ''}${a.tempat ? ' · ' + esc(a.tempat) : ''}</span></span>
+              ${a.tanggal === HARI_INI ? '<span class="badge badge-emerald shrink-0">Hari ini</span>' : ''}
+            </button>`).join('')
+        : `<p class="px-3 py-2 text-sm text-slate-400">${AGENDA.length ? 'Agenda tidak ditemukan.' : 'Belum ada agenda. Minta Sekretaris membuatnya dulu.'}</p>`;
     }
 
-    function closeModalFilter() {
-      mobModal.classList.add('pointer-events-none', 'opacity-0');
-      mobContent.classList.add('translate-y-full');
+    function bukaPilihan(buka) {
+      $('kotakPilihAgenda').classList.toggle('hidden', !buka);
+      $('btnGantiAgenda').classList.toggle('hidden', buka || !pilihan);
+      if (buka) gambarPilihanAgenda();
     }
 
-    document.getElementById('openMobileFilterBtn')?.addEventListener('click', openModalFilter);
-    document.getElementById('closeMobileFilterBtn')?.addEventListener('click', closeModalFilter);
-    
-    mobModal?.addEventListener('click', (e) => {
-      if (e.target === mobModal) closeModalFilter();
-    });
+    function gambarJudul() {
+      const t = pilihan === 'tanpa' ? 'Tanpa agenda (absen harian)' : pilihan ? pilihan.judul : 'Pilih agenda dulu';
+      const k = pilihan === 'tanpa' ? 'Tidak masuk laporan Sekretaris' : pilihan
+        ? tglPanjang(pilihan.tanggal) + (pilihan.jam ? ' · ' + pilihan.jam + ' WIB' : '') + (pilihan.diundang ? ' · ' + pilihan.diundang.length + ' orang diundang' : '')
+        : 'Absen akan tercatat di agenda yang dipilih';
+      $('judulAgenda').textContent = t;
+      $('ketAgenda').textContent = k;
+      $('judulTabel').textContent = pilihan && pilihan !== 'tanpa' ? 'Kehadiran & Izin Agenda Ini' : 'Kehadiran & Izin Hari Ini';
+      $('btnResetMassalHariIni').classList.toggle('hidden', pilihan !== 'tanpa');
+    }
 
-    document.getElementById('applyMobileFilterBtn')?.addEventListener('click', () => {
-      jalankanExcelFilter();
-      closeModalFilter();
-    });
+    function dariCatatan(list) {
+      daftar = list
+        .map((x) => ({ ID_User: x.id, Nama: x.nama, Gender: x.gender || 'Laki-laki', Kelompok: x.kelompok || '-', Total_Hadir: byId.get(x.id)?.total || 0, Status: x.status, Waktu: x.waktu }))
+        .sort((a, b) => String(b.Waktu).localeCompare(String(a.Waktu)));
+    }
 
-    deskGender?.addEventListener('change', jalankanExcelFilter);
-    deskKelompok?.addEventListener('change', jalankanExcelFilter);
-
-    document.querySelectorAll('.btn-clear-filter').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if(deskGender) deskGender.value = 'Semua';
-        if(deskKelompok) deskKelompok.value = 'Semua';
-        if(mobGender) mobGender.value = 'Semua';
-        if(mobKelompok) mobKelompok.value = 'Semua';
-        jalankanExcelFilter();
-        closeModalFilter();
-      });
-    });
-
-    jalankanExcelFilter();
-
-    // MEKANISME API INTERACTION
-    async function triggerAPI(payload) {
-      if (!API_URL) return alert("API URL tidak ditemukan!");
-      
+    async function pilihAgenda(a) {
+      pilihan = a;
+      siap = false;
+      daftar = [];
+      const url = new URL(location.href);
+      url.searchParams.set('agenda', a === 'tanpa' ? 'tanpa' : a.id);
+      history.replaceState(null, '', url);
+      $('pesanAgenda').className = 'alert hidden';
+      gambarJudul();
+      bukaPilihan(false);
+      if (a === 'tanpa') {
+        daftar = hariIniList.map((u) => ({ ...u, Waktu: '' }));
+        siap = true;
+        return gambarSemua();
+      }
+      gambarSemua();
       try {
-        const bodyQuery = [];
-        for (const key in payload) bodyQuery.push(encodeURIComponent(key) + '=' + encodeURIComponent(payload[key]));
-        await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: bodyQuery.join('&')
-        });
-        location.reload();
+        const res = await fetch('/api/absensi?agenda=' + encodeURIComponent(a.id));
+        const h = await res.json();
+        if (pilihan !== a) return;
+        if (!h.ok) throw new Error(h.pesan || 'Gagal memuat absensi');
+        dariCatatan(h.daftar);
+        siap = true;
+      } catch (e) {
+        if (pilihan !== a) return;
+        $('pesanAgenda').textContent = 'Absensi agenda ini belum bisa dimuat: ' + e.message;
+        $('pesanAgenda').className = 'alert alert-error';
+      }
+      gambarSemua();
+    }
+
+    // ---------- Mencatat ----------
+    let antrean = Promise.resolve();
+    function catat(idUser, status) {
+      if (!pilihan) {
+        bukaPilihan(true);
+        return toast('Pilih agenda dulu', false);
+      }
+      if (pilihan === 'tanpa') {
+        return triggerAPI({ action: status === 'Hadir' ? 'absen' : status === 'Izin' ? 'izin' : 'hapus_absen', id_user: idUser });
+      }
+      const agenda = pilihan;
+      // Satu per satu supaya balasan tidak saling menimpa saat scan beruntun
+      antrean = antrean.then(async () => {
+        toast('Menyimpan ' + (byId.get(String(idUser))?.nama || idUser) + '…');
+        try {
+          const res = await fetch('/api/absensi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agenda: agenda.id, idUser, status }) });
+          const h = await res.json();
+          if (!h.ok) return toast(h.pesan || 'Gagal menyimpan', false);
+          if (pilihan !== agenda) return;
+          const u = byId.get(String(idUser));
+          const tadinya = barisDari(idUser)?.Status;
+          const sekarang = h.daftar.find((x) => x.id === String(idUser));
+          if (u) u.total = Math.max(0, (u.total || 0) + Number(sekarang?.status === 'Hadir') - Number(tadinya === 'Hadir'));
+          dariCatatan(h.daftar);
+          siap = true;
+          gambarSemua();
+          toast(h.pesan + (sekarang ? ' · pukul ' + jam(sekarang.waktu) : ''));
+        } catch (e) {
+          toast('Gagal. Periksa koneksi internet.', false);
+        }
+      });
+    }
+
+    async function triggerAPI(isi) {
+      if (!API_URL) return alert('API URL tidak ditemukan!');
+      try {
+        await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: new URLSearchParams(isi).toString() });
       } catch (err) {
-        location.reload();
+        /* halaman dimuat ulang: hasil sebenarnya terlihat di tabel */
       }
+      location.reload();
     }
 
-    // ==========================================
-    // 🔥 LIVE SEARCH - TAMPILAN BARU (USER FRIENDLY)
-    // ==========================================
-    const searchInput = document.getElementById('search_nama');
-    const resultsContainer = document.getElementById('search_results_container');
-
-    // Fungsi untuk highlight text yang cocok dengan keyword
-    function highlightText(text, keyword) {
-      if (!keyword) return text;
-      const regex = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-      return text.replace(regex, '<span class="highlight-match">$1</span>');
+    // ---------- Tampilan ----------
+    function gambarStatistik() {
+      const dasar = dasarHitung();
+      const ids = new Set(dasar.map((u) => String(u.id)));
+      const hadir = daftar.filter((x) => x.Status === 'Hadir');
+      const persen = dasar.length ? Math.round((hadir.filter((x) => ids.has(String(x.ID_User))).length / dasar.length) * 100) : 0;
+      $('statPersen').textContent = siap ? persen + '%' : '–';
+      $('statDasar').textContent = 'dari ' + dasar.length + (pilihan && pilihan !== 'tanpa' && pilihan.diundang ? ' orang diundang' : ' anggota aktif');
+      $('statHadir').textContent = siap ? hadir.length : '–';
+      $('statIzin').textContent = siap ? daftar.filter((x) => x.Status === 'Izin').length : '–';
     }
 
-    searchInput?.addEventListener('input', (e) => {
-      const keyword = e.target.value.toLowerCase().trim();
-      if (!keyword) { 
-        resultsContainer.classList.add('hidden'); 
-        return; 
+    function gambarTabel() {
+      const g = deskGender.value;
+      const k = deskKelompok.value;
+      if (g !== 'Semua' || k !== 'Semua') {
+        statusLabel.classList.remove('hidden');
+        statusLabel.textContent = `⚠️ Filter: ${g !== 'Semua' ? g : ''} ${k !== 'Semua' ? '[' + k + ']' : ''}`;
+      } else {
+        statusLabel.classList.add('hidden');
       }
-      
-      const filtered = databaseMudaMudi.filter(item => 
-        item.nama.toLowerCase().includes(keyword) || 
-        item.id.toLowerCase().includes(keyword)
-      );
-
-      if (filtered.length === 0) {
-        resultsContainer.innerHTML = `
-          <div class="empty-state py-6">
-            <div class="text-2xl">🔍</div>
-            <div class="font-semibold">Nama tidak ditemukan</div>
-          </div>`;
-        resultsContainer.classList.remove('hidden');
+      const tampil = daftar.filter((x) => (g === 'Semua' || x.Gender === g) && (k === 'Semua' || x.Kelompok === k));
+      if (!tampil.length) {
+        const ket = !pilihan ? 'Pilih agenda dulu di atas.' : !siap ? 'Memuat…' : g !== 'Semua' || k !== 'Semua' ? 'Tidak ada data yang cocok dengan filter.' : 'Belum ada yang hadir atau izin.';
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-10 text-center text-sm text-slate-400">${ket}</td></tr>`;
         return;
       }
-
-      // Info jumlah hasil
-      const countInfo = `<div class="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Ditemukan ${filtered.length} orang</div>`;
-
-      resultsContainer.innerHTML = countInfo + filtered.map(item => {
-        const sudahHadir = item.status === 'Hadir';
-        const sudahIzin = item.status === 'Izin';
-
-        // Badge status saat ini
-        let statusBadge = '';
-        if (sudahHadir) {
-          statusBadge = `<span class="badge badge-emerald">✓ Sudah Hadir</span>`;
-        } else if (sudahIzin) {
-          statusBadge = `<span class="badge badge-amber">📝 Sudah Izin</span>`;
-        } else {
-          statusBadge = `<span class="badge badge-slate">Belum Absen</span>`;
-        }
-
-        // Highlight nama yang di-search
-        const highlightedName = highlightText(item.nama, keyword);
-        const highlightedId = highlightText(item.id, keyword);
-
+      tbody.innerHTML = tampil.map((u) => {
+        const izin = u.Status === 'Izin';
+        const kelasBatal = izin ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300' : 'btn-danger-soft';
         return `
-          <div class="rounded-lg p-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60">
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex-1 min-w-0">
-                <div class="text-sm leading-tight font-bold text-slate-900 dark:text-white">${highlightedName}</div>
-                <div class="flex items-center gap-1.5 mt-1 flex-wrap">
-                  <span class="font-mono text-[11px] font-semibold text-violet-600 dark:text-violet-400">${highlightedId}</span>
-                  <span class="text-slate-300 dark:text-slate-600">•</span>
-                  <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">${item.kelompok || '-'}</span>
-                  <span class="text-slate-300 dark:text-slate-600">•</span>
-                  ${statusBadge}
+          <tr class="text-sm text-slate-700 dark:text-slate-300">
+            <td data-label="ID Kartu" class="font-mono text-xs font-bold text-violet-600 dark:text-violet-400">${esc(u.ID_User)}</td>
+            <td data-label="Nama" data-stack="title" class="font-semibold text-slate-900 dark:text-white">${esc(u.Nama)}</td>
+            <td data-label="Gender"><span class="badge ${u.Gender === 'Perempuan' ? 'bg-pink-50 text-pink-700 dark:bg-pink-500/10 dark:text-pink-300' : 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'}">${esc(u.Gender)}</span></td>
+            <td data-label="Kelompok" class="font-semibold text-indigo-600 dark:text-indigo-400">${esc(u.Kelompok)}</td>
+            <td data-label="Status"><span class="badge ${izin ? 'badge-amber' : 'badge-emerald'}">${izin ? 'Izin' : 'Hadir'}</span></td>
+            <td data-label="Waktu" class="whitespace-nowrap font-mono text-xs">${jam(u.Waktu) || '-'}</td>
+            <td data-label="Total" class="whitespace-nowrap">${esc(u.Total_Hadir)} hari</td>
+            <td data-label="Aksi" class="text-center">
+              <button type="button" data-id="${esc(u.ID_User)}" data-status="${esc(u.Status)}" class="btn-batal-absen btn btn-sm ${kelasBatal}">${izin ? 'Batal Izin' : 'Batal Hadir'}</button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function gambarSemua() {
+      gambarStatistik();
+      gambarTabel();
+      gambarHasilCari();
+    }
+
+    // ---------- Cari nama ----------
+    const cariNama = $('search_nama');
+    const hasilCari = $('search_results_container');
+
+    function sorot(teks, kata) {
+      const i = String(teks).toLowerCase().indexOf(kata);
+      if (!kata || i < 0) return esc(teks);
+      const t = String(teks);
+      return esc(t.slice(0, i)) + '<span class="highlight-match">' + esc(t.slice(i, i + kata.length)) + '</span>' + esc(t.slice(i + kata.length));
+    }
+
+    function gambarHasilCari() {
+      const kata = cariNama.value.toLowerCase().trim();
+      if (!kata || hasilCari.classList.contains('hidden')) return;
+      const cocok = anggota.filter((u) => u.nama.toLowerCase().includes(kata) || String(u.id).toLowerCase().includes(kata));
+      if (!cocok.length) {
+        hasilCari.innerHTML = '<div class="empty-state py-6"><div class="text-2xl">🔍</div><div class="font-semibold">Nama tidak ditemukan</div></div>';
+        return;
+      }
+      hasilCari.innerHTML = `<div class="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Ditemukan ${cocok.length} orang</div>` +
+        cocok.slice(0, 30).map((u) => {
+          const b = barisDari(u.id);
+          const lencana = b?.Status === 'Hadir' ? `<span class="badge badge-emerald">✓ Hadir ${jam(b.Waktu)}</span>`
+            : b?.Status === 'Izin' ? `<span class="badge badge-amber">📝 Izin ${jam(b.Waktu)}</span>`
+            : '<span class="badge badge-slate">Belum Absen</span>';
+          return `
+            <div class="rounded-lg p-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-bold leading-tight text-slate-900 dark:text-white">${sorot(u.nama, kata)}</div>
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span class="font-mono text-[11px] font-semibold text-violet-600 dark:text-violet-400">${sorot(u.id, kata)}</span>
+                    <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">${esc(u.kelompok || '-')}</span>
+                    ${lencana}
+                  </div>
+                </div>
+                <div class="flex shrink-0 flex-col gap-1">
+                  <button type="button" data-id-absen="${esc(u.id)}" data-status="Hadir" class="btn-quick-absen btn btn-sm btn-success" ${b?.Status === 'Hadir' ? 'disabled' : ''}>✓ Hadir</button>
+                  <button type="button" data-id-absen="${esc(u.id)}" data-status="Izin" class="btn-quick-absen btn btn-sm btn-warning" ${b?.Status === 'Izin' ? 'disabled' : ''}>📝 Izin</button>
+                  <button type="button" data-profil="${esc(u.id)}" class="btn btn-sm btn-secondary">Profil</button>
                 </div>
               </div>
-              <div class="flex shrink-0 flex-col gap-1">
-                <button type="button" data-id-absen="${item.id}" data-action="absen" class="btn-quick-absen btn btn-sm btn-success" ${sudahHadir ? 'disabled' : ''}>✓ Hadir</button>
-                <button type="button" data-id-absen="${item.id}" data-action="izin" class="btn-quick-absen btn btn-sm btn-warning" ${sudahIzin ? 'disabled' : ''}>📝 Izin</button>
-                <button type="button" onclick="bukaProfilUser('${item.id}')" class="btn btn-sm btn-secondary">Profil</button>
-              </div>
-            </div>
-          </div>`;
-      }).join('');
-      
-      resultsContainer.classList.remove('hidden');
-    });
+            </div>`;
+        }).join('');
+    }
 
-    resultsContainer?.addEventListener('click', async (e) => {
-      const targetBtn = e.target.closest('.btn-quick-absen');
-      if (!targetBtn) return;
-      const idUser = targetBtn.getAttribute('data-id-absen');
-      const action = targetBtn.getAttribute('data-action') || 'absen';
-      if(idUser) {
-        resultsContainer.classList.add('hidden');
-        await triggerAPI({ action: action, id_user: idUser });
-      }
+    cariNama.addEventListener('input', () => {
+      hasilCari.classList.toggle('hidden', !cariNama.value.trim());
+      gambarHasilCari();
     });
-
+    hasilCari.addEventListener('click', (e) => {
+      const profil = e.target.closest('[data-profil]');
+      if (profil) return bukaProfilUser(profil.getAttribute('data-profil'));
+      const tombol = e.target.closest('.btn-quick-absen');
+      if (!tombol) return;
+      hasilCari.classList.add('hidden');
+      cariNama.value = '';
+      catat(tombol.getAttribute('data-id-absen'), tombol.getAttribute('data-status'));
+    });
     document.addEventListener('click', (e) => {
-      if (!searchInput?.contains(e.target) && !resultsContainer?.contains(e.target)) {
-        resultsContainer?.classList.add('hidden');
+      if (!cariNama.contains(e.target) && !hasilCari.contains(e.target)) hasilCari.classList.add('hidden');
+    });
+
+    tbody.addEventListener('click', (e) => {
+      const tombol = e.target.closest('.btn-batal-absen');
+      if (!tombol) return;
+      const izin = tombol.getAttribute('data-status') === 'Izin';
+      if (confirm(izin ? 'Batalkan status izin muda mudi ini?' : 'Batalkan kehadiran muda mudi ini?')) catat(tombol.getAttribute('data-id'), 'Hapus');
+    });
+
+    // ---------- Tombol atas ----------
+    $('btnRefreshHalaman')?.addEventListener('click', () => location.reload());
+    $('btnResetMassalHariIni')?.addEventListener('click', () => {
+      if (confirm('⚠️ PERINGATAN MASAL:\n\nApakah Anda yakin ingin MENGOSONGKAN daftar kehadiran & izin hari ini?')) {
+        if (confirm('Sekali lagi, pastikan sesi absensi kelas memang sudah selesai. Kosongkan sekarang?')) triggerAPI({ action: 'clear_all_hari_ini' });
       }
     });
-
-    // FORM DAFTARKAN ANAK BARU
-    document.getElementById('addUserForm')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const inputNama = document.getElementById('add_nama').value.trim();
-      const inputGender = document.getElementById('add_gender').value;
-      const inputKelompok = document.getElementById('add_kelompok').value;
-      let inputId = document.getElementById('add_id').value.trim() || ("USR" + Math.floor(Math.random() * 9000 + 1000));
-
-      triggerAPI({ action: 'tambah_user', nama: inputNama, gender: inputGender, kelompok: inputKelompok, id_user: inputId });
+    $('btnKirimWA')?.addEventListener('click', () => {
+      if (!daftar.length) return alert('Belum ada data kehadiran/izin!');
+      window.open('https://wa.me/?text=' + encodeURIComponent(teksRekap()), '_blank');
     });
 
-    // UPDATE TARGET BULANAN
-    document.getElementById('settingsForm')?.addEventListener('submit', (e) => {
+    function teksRekap() {
+      const agenda = pilihan && pilihan !== 'tanpa' ? pilihan : null;
+      const tanggal = tglPanjang(agenda?.tanggal || HARI_INI);
+      const dasar = dasarHitung();
+      const ids = new Set(dasar.map((u) => String(u.id)));
+      const hadir = daftar.filter((x) => x.Status === 'Hadir');
+      const hadirDasar = hadir.filter((x) => ids.has(String(x.ID_User))).length;
+      const izinDasar = daftar.filter((x) => x.Status === 'Izin' && ids.has(String(x.ID_User))).length;
+      const tidak = Math.max(0, dasar.length - hadirDasar - izinDasar);
+      const pct = (n, dari) => (dari > 0 ? Math.round((n / dari) * 100) : 0);
+      const nama = (x) => x.Nama + (x.Waktu ? ` (${jam(x.Waktu)})` : '');
+
+      let t = `*REKAP ABSENSI PENGAJIAN*\n`;
+      if (agenda) t += `📌 ${agenda.judul}${agenda.tempat ? ' — ' + agenda.tempat : ''}\n`;
+      t += `🗓️ Hari/Tanggal: ${tanggal}\n\n`;
+      t += `📊 *RINGKASAN KESELURUHAN:*\n`;
+      t += `${agenda?.diundang ? 'Total diundang' : 'Total Muda Mudi Aktif'}: ${dasar.length} orang\n`;
+      t += `✅ Hadir: ${hadirDasar} orang (${pct(hadirDasar, dasar.length)}%)\n`;
+      t += `📝 Izin: ${izinDasar} orang (${pct(izinDasar, dasar.length)}%)\n`;
+      t += `❌ Tidak Hadir: ${tidak} orang (${pct(tidak, dasar.length)}%)\n\n`;
+
+      const kelompok = [...new Set(hadir.map((x) => x.Kelompok))].sort();
+      kelompok.forEach((k, n) => {
+        const semua = dasar.filter((u) => (u.kelompok || '-') === k);
+        const masuk = hadir.filter((x) => x.Kelompok === k);
+        const dihitung = masuk.filter((x) => ids.has(String(x.ID_User))).length;
+        t += `*KELOMPOK ${n + 1}. ${k}*\n📈 Kehadiran: ${dihitung}/${semua.length} (${pct(dihitung, semua.length)}%)\n\n`;
+        ['Laki-laki', 'Perempuan'].forEach((g) => {
+          const orang = masuk.filter((x) => x.Gender === g).sort((a, b) => a.Nama.localeCompare(b.Nama, 'id'));
+          t += `${g} :\n` + (orang.length ? orang.map((x, i) => `${i + 1}. ${nama(x)}`).join('\n') : '-') + '\n\n';
+        });
+      });
+
+      const izin = daftar.filter((x) => x.Status === 'Izin');
+      if (izin.length) t += `*LIST IZIN (${izin.length} Orang):*\n` + izin.map((x, i) => `${i + 1}. ${x.Nama} (${x.Kelompok})`).join('\n') + '\n\n';
+      return t + `─────────────────\nTotal Hadir Fisik: ${hadir.length} Orang.`;
+    }
+
+    // ---------- Filter ----------
+    function terapkanFilter(dariHp) {
+      if (dariHp) {
+        deskGender.value = mobGender.value;
+        deskKelompok.value = mobKelompok.value;
+      } else {
+        mobGender.value = deskGender.value;
+        mobKelompok.value = deskKelompok.value;
+      }
+      gambarTabel();
+    }
+    function bukaFilter(buka) {
+      mobModal.classList.toggle('pointer-events-none', !buka);
+      mobModal.classList.toggle('opacity-0', !buka);
+      mobContent.classList.toggle('translate-y-full', !buka);
+    }
+    $('openMobileFilterBtn')?.addEventListener('click', () => bukaFilter(true));
+    $('closeMobileFilterBtn')?.addEventListener('click', () => bukaFilter(false));
+    mobModal?.addEventListener('click', (e) => { if (e.target === mobModal) bukaFilter(false); });
+    $('applyMobileFilterBtn')?.addEventListener('click', () => { terapkanFilter(true); bukaFilter(false); });
+    deskGender?.addEventListener('change', () => terapkanFilter(false));
+    deskKelompok?.addEventListener('change', () => terapkanFilter(false));
+    document.querySelectorAll('.btn-clear-filter').forEach((btn) => btn.addEventListener('click', () => {
+      deskGender.value = deskKelompok.value = mobGender.value = mobKelompok.value = 'Semua';
+      gambarTabel();
+      bukaFilter(false);
+    }));
+
+    // ---------- Anggota baru & target ----------
+    $('addUserForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
-      triggerAPI({ action: 'update_settings', target_harian: document.getElementById('target_harian').value });
+      const id = $('add_id').value.trim() || 'USR' + Math.floor(Math.random() * 9000 + 1000);
+      triggerAPI({ action: 'tambah_user', nama: $('add_nama').value.trim(), gender: $('add_gender').value, kelompok: $('add_kelompok').value, id_user: id });
+    });
+    $('settingsForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      triggerAPI({ action: 'update_settings', target_harian: $('target_harian').value });
     });
 
-    // QR SCANNER OTOMATIS
-    if (document.getElementById('reader')) {
-      const html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
-        fps: 24, 
-        qrbox: function(w, h) { return { width: Math.floor(Math.min(w, h) * 0.75), height: Math.floor(Math.min(w, h) * 0.75) }; },
-        rememberLastUsedCamera: true, 
+    // ---------- Scan QR ----------
+    if ($('reader')) {
+      const pemindai = new Html5QrcodeScanner('reader', {
+        fps: 24,
+        qrbox: function (w, h) { const s = Math.floor(Math.min(w, h) * 0.75); return { width: s, height: s }; },
+        rememberLastUsedCamera: true,
         supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA]
       });
-      html5QrcodeScanner.render(async (decodedText) => {
-        html5QrcodeScanner.clear(); 
-        await triggerAPI({ action: 'absen', id_user: decodedText.trim() });
+      let terakhir = { kode: '', waktu: 0 };
+      pemindai.render((teks) => {
+        const kode = teks.trim();
+        // Kartu yang masih di depan kamera jangan dicatat berulang
+        if (kode === terakhir.kode && Date.now() - terakhir.waktu < 5000) return;
+        terakhir = { kode, waktu: Date.now() };
+        if (pilihan === 'tanpa') pemindai.clear();
+        catat(kode, 'Hadir');
       }, () => {});
     }
 
-    // ==========================================
-    // MODAL PROFIL USER
-    // ==========================================
-    const modalProfil = document.getElementById('modalProfilUser');
-
+    // ---------- Profil anggota ----------
+    const modalProfil = $('modalProfilUser');
+    function tutupProfil() {
+      modalProfil.classList.add('hidden');
+      modalProfil.classList.remove('flex');
+    }
     function bukaProfilUser(userId) {
-      const user = databaseMudaMudi.find(u => u.id === userId);
+      const user = byId.get(String(userId));
       if (!user) return;
+      const total = Number(user.total) || 0;
+      const target = parseInt($('target_harian')?.value || '2') || 2;
+      const pct = Math.min(100, Math.round((total / target) * 100));
+      $('profilNama').textContent = user.nama || '-';
+      $('profilId').textContent = 'ID: ' + user.id;
+      $('profilGenderBadge').textContent = user.gender || '-';
+      $('profilKelompokBadge').textContent = user.kelompok || '-';
+      $('profilTotalHadir').textContent = total + ' Hari';
 
-      // Cari data hadir dari masterListHadir
-      const hadirData = masterListHadir.find(u => u.ID_User === userId);
-      const totalHadir = hadirData ? hadirData.Total_Hadir : (user.total_hadir || 0);
-      const statusHariIni = user.status || 'Belum Hadir';
+      const status = barisDari(user.id)?.Status;
+      $('profilStatusJudul').textContent = pilihan && pilihan !== 'tanpa' ? 'Di Agenda Ini' : 'Status Hari Ini';
+      const el = $('profilStatusHariIni');
+      el.textContent = status === 'Hadir' ? '✓ Hadir' : status === 'Izin' ? '📝 Izin' : '— Belum';
+      el.className = 'text-sm font-extrabold ' + (status === 'Hadir' ? 'text-emerald-500' : status === 'Izin' ? 'text-amber-500' : 'text-slate-400');
 
-      // target dari halaman (ambil dari input target)
-      const targetBulan = parseInt(document.getElementById('target_harian')?.value || '2') || 2;
-      const pct = Math.min(100, Math.round((totalHadir / targetBulan) * 100));
-
-      document.getElementById('profilNama').textContent = user.nama || '-';
-      document.getElementById('profilId').textContent = 'ID: ' + (user.id || '-');
-      document.getElementById('profilGenderBadge').textContent = user.gender || '-';
-      document.getElementById('profilKelompokBadge').textContent = user.kelompok || '-';
-      document.getElementById('profilTotalHadir').textContent = totalHadir + ' Hari';
-
-      const statusEl = document.getElementById('profilStatusHariIni');
-      if (statusHariIni === 'Hadir') {
-        statusEl.textContent = '✓ Hadir';
-        statusEl.className = 'text-sm font-extrabold text-emerald-500';
-      } else if (statusHariIni === 'Izin') {
-        statusEl.textContent = '📝 Izin';
-        statusEl.className = 'text-sm font-extrabold text-amber-500';
-      } else {
-        statusEl.textContent = '— Belum';
-        statusEl.className = 'text-sm font-extrabold text-slate-400';
-      }
-
-      document.getElementById('profilPctLabel').textContent = pct + '%';
-      document.getElementById('profilProgressBar').style.width = pct + '%';
-      document.getElementById('profilProgressLabel').textContent = totalHadir + ' / ' + targetBulan + ' hari';
-
-      const linkDashboard = document.getElementById('profilLinkDashboard');
-      linkDashboard.href = '/user/dashboard?id=' + encodeURIComponent(user.id) + '&nama=' + encodeURIComponent(user.nama);
-
+      $('profilPctLabel').textContent = pct + '%';
+      $('profilProgressBar').style.width = pct + '%';
+      $('profilProgressLabel').textContent = total + ' / ' + target + ' hari';
+      $('profilLinkDashboard').href = '/user/dashboard?id=' + encodeURIComponent(user.id) + '&nama=' + encodeURIComponent(user.nama);
       modalProfil.classList.remove('hidden');
       modalProfil.classList.add('flex');
     }
+    $('btnTutupProfil')?.addEventListener('click', tutupProfil);
+    modalProfil?.addEventListener('click', (e) => { if (e.target === modalProfil) tutupProfil(); });
 
-    document.getElementById('btnTutupProfil')?.addEventListener('click', () => {
-      modalProfil.classList.add('hidden');
-      modalProfil.classList.remove('flex');
-    });
-    modalProfil?.addEventListener('click', (e) => {
-      if (e.target === modalProfil) {
-        modalProfil.classList.add('hidden');
-        modalProfil.classList.remove('flex');
-      }
+    // ---------- Mulai ----------
+    $('cariAgenda').addEventListener('input', gambarPilihanAgenda);
+    $('btnGantiAgenda').addEventListener('click', () => bukaPilihan(true));
+    $('btnTanpaAgenda').addEventListener('click', () => pilihAgenda('tanpa'));
+    $('daftarAgenda').addEventListener('click', (e) => {
+      const tombol = e.target.closest('[data-agenda]');
+      const a = tombol && AGENDA.find((x) => x.id === tombol.getAttribute('data-agenda'));
+      if (a) pilihAgenda(a);
     });
 
-    window.bukaProfilUser = bukaProfilUser;
+    const diminta = new URLSearchParams(location.search).get('agenda');
+    const awal = diminta === 'tanpa' ? 'tanpa' : AGENDA.find((a) => a.id === diminta) || AGENDA.find((a) => a.tanggal === HARI_INI);
+    if (awal) {
+      pilihAgenda(awal);
+    } else {
+      gambarJudul();
+      bukaPilihan(true);
+      gambarSemua();
+    }
   });
 </script>
 </AppLayout>

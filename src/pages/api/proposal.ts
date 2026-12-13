@@ -1,11 +1,13 @@
 // Pengajuan & persetujuan proposal (sheet "Proposal" lewat Apps Script). Wajib sudah login.
 // Alur: diajukan (Menunggu) -> diperiksa Bendahara, boleh mengubah RAB saja (Diperiksa)
 //       -> di-ACC Ketua Umum (Disetujui). Bendahara / Ketua Umum bisa mengembalikan (Revisi).
+// Ketua Umum juga boleh mengubah RAB, termasuk setelah ACC.
 import type { APIRoute } from 'astro';
+import { isianLog } from '../../lib/aktivitas';
 import { perintahBerkunci } from '../../lib/berkunci';
 import { adaKunciFirebase, kirimKeTopik } from '../../lib/fcm';
 import { topikUser } from '../../lib/pengingat';
-import { bacaSesi, idDari, PENGURUS, peranDari, punya } from '../../lib/sesi';
+import { bacaSesi, bisaPanel, cekRab, idDari, peranDari, punya } from '../../lib/sesi';
 import type { Akun } from '../../lib/sheets';
 
 export const prerender = false;
@@ -28,7 +30,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const sesi = await bacaSesi(cookies);
     if (!sesi) return balas({ ok: false, pesan: 'Sesi habis, silakan login lagi' }, 401);
     const { akun, data } = sesi;
-    if (!punya(akun, PENGURUS)) return balas({ ok: false, pesan: 'Khusus pengurus' }, 403);
+    if (!bisaPanel(akun, 'proposal') && !bisaPanel(akun, 'bendahara')) return balas({ ok: false, pesan: 'Khusus pengurus' }, 403);
     const userId = idDari(akun);
     const namaAkun = String(akun.Nama ?? '').trim();
 
@@ -61,15 +63,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         data: teks('data'),
         pengaju_id: userId,
         pengaju_nama: namaAkun,
+        ...isianLog(akun, 'proposal', `mengajukan proposal "${judul}"`),
       });
       if (!h.ok) return balas(h, 409);
-      await beriTahu(idPeran('Bendahara'), '📝 Proposal perlu dicek', `${judul}\nDiajukan oleh ${namaAkun}`, '/bendahara/dashboard');
+      const pemeriksa = data.users.filter(cekRab).map(idDari);
+      await beriTahu(pemeriksa, '📝 Proposal perlu dicek', `${judul}\nDiajukan oleh ${namaAkun}`, '/bendahara/dashboard');
       return balas(h);
     }
 
     if (aksi === 'rab' || aksi === 'putuskan') {
-      const sebagai = aksi === 'rab' ? 'bendahara' : teks('sebagai');
-      const boleh = sebagai === 'ketua' ? punya(akun, ['Ketua Umum']) : sebagai === 'bendahara' && punya(akun, ['Bendahara']);
+      const sebagai = teks('sebagai') || (aksi === 'rab' ? 'bendahara' : '');
+      const boleh = sebagai === 'ketua' ? punya(akun, ['Ketua Umum']) : sebagai === 'bendahara' && cekRab(akun);
       if (!boleh) return balas({ ok: false, pesan: 'Yang bisa memutuskan hanya Bendahara dan Ketua Umum' }, 403);
 
       if (aksi === 'rab') {
@@ -79,15 +83,24 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           anggaran: teks('anggaran'),
           total: teks('total').slice(0, 30),
           nama: namaAkun,
+          peran: sebagai,
+          ...isianLog(akun, 'proposal', 'mengubah RAB proposal "{judul}" (diajukan {pengaju})'),
         });
         if (!h.ok) return balas(h, 409);
-        await beriTahu([String(h.pengaju_id)], '💰 RAB proposalmu diubah Bendahara', `${h.judul}\nOleh ${namaAkun}`);
+        await beriTahu([String(h.pengaju_id)], `💰 RAB proposalmu diubah ${sebagai === 'ketua' ? 'Ketua Umum' : 'Bendahara'}`, `${h.judul}\nOleh ${namaAkun}`);
         return balas(h);
       }
 
       const keputusan = teks('keputusan');
       const catatan = teks('catatan').slice(0, 500);
-      const h = await perintahBerkunci('proposal_putuskan', { id: teks('id'), versi: teks('versi'), peran: sebagai, keputusan, nama: namaAkun, catatan });
+      const kalimat =
+        keputusan === 'setuju'
+          ? sebagai === 'ketua' ? 'meng-ACC proposal "{judul}"' : 'meneruskan proposal "{judul}" ke Ketua Umum'
+          : keputusan === 'revisi' ? 'mengembalikan proposal "{judul}"' : 'menolak proposal "{judul}"';
+      const h = await perintahBerkunci('proposal_putuskan', {
+        id: teks('id'), versi: teks('versi'), peran: sebagai, keputusan, nama: namaAkun, catatan,
+        ...isianLog(akun, 'proposal', `${kalimat} (diajukan {pengaju})${catatan ? `: ${catatan}` : ''}`),
+      });
       if (!h.ok) return balas(h, 409);
       const hasil =
         h.status === 'Disetujui' ? '✅ Proposal di-ACC Ketua Umum' : h.status === 'Diperiksa' ? '👍 RAB sudah dicek Bendahara' : h.status === 'Revisi' ? '✏️ Proposal dikembalikan' : '❌ Proposal ditolak';

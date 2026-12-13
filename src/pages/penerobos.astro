@@ -1,9 +1,9 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
 import { labelWaktu, waktuMulai, type Kegiatan } from '../lib/pengingat';
-import { INTI, jagaHalaman } from '../lib/sesi';
+import { jagaHalaman } from '../lib/sesi';
 
-const sesi = await jagaHalaman(Astro.cookies, [...INTI, 'Penerobos'], 60_000);
+const sesi = await jagaHalaman(Astro.cookies, 'penerobos', 60_000);
 if (sesi instanceof Response) return sesi;
 const nama = Astro.url.searchParams.get('nama') || '';
 

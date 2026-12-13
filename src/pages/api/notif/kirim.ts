@@ -2,6 +2,9 @@
 // Pengirim dicek ulang di server: peran dari Sheets + tiket login
 // (lib/tiket.ts) atau password. { hanyaTiket: true } dipakai halaman login untuk minta tiket.
 import type { APIRoute } from 'astro';
+import { bisaPanel } from '../../../lib/akses';
+import { isianLog } from '../../../lib/aktivitas';
+import { perintahBerkunci } from '../../../lib/berkunci';
 import { adaKunciFirebase, bacaEnv, kirimKeTopik } from '../../../lib/fcm';
 import { TOPIK_SEMUA, topikUser } from '../../../lib/pengingat';
 import { buatTiket, tiketSah } from '../../../lib/tiket';
@@ -9,7 +12,6 @@ import { urlSheets } from '../../../lib/sheets';
 
 export const prerender = false;
 
-const BOLEH = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Penerobos'];
 const POLA_ID = /^[A-Za-z]{2,4}\d{1,8}$/;
 
 interface Akun {
@@ -17,6 +19,7 @@ interface Akun {
   Nama?: string;
   Password?: unknown;
   Role?: string;
+  Akses?: string;
 }
 
 function balas(data: object, status = 200): Response {
@@ -61,8 +64,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (!pengirim || !sah) {
     return balas({ ok: false, pesan: password ? 'Password salah' : 'Sesi habis, masukkan password sekali lagi', butuhPassword: true }, 403);
   }
-  const peran = String(pengirim.Role ?? '').split(',').map((r) => r.trim());
-  if (!peran.some((r) => BOLEH.includes(r))) return balas({ ok: false, pesan: 'Akun ini tidak boleh mengirim notifikasi' }, 403);
+  if (!bisaPanel({ ...pengirim }, 'notif')) return balas({ ok: false, pesan: 'Akun ini tidak boleh mengirim notifikasi' }, 403);
   const tiketBaru = rahasia ? buatTiket(rahasia, userId, sandi) : '';
   if (hanyaTiket) return balas({ ok: true, tiket: tiketBaru });
   if (!adaKunciFirebase()) return balas({ ok: false, pesan: 'Notifikasi belum diatur di server' }, 503);
@@ -80,6 +82,8 @@ export const POST: APIRoute = async ({ request }) => {
       console.error('[notif/kirim]', h.galat.join(' | '));
       return balas({ ok: false, pesan: 'Sebagian atau semua kiriman gagal, coba lagi' }, 502);
     }
+    // Riwayat gagal tercatat tidak membatalkan kiriman
+    await perintahBerkunci('aktivitas_catat', isianLog({ ...pengirim }, 'notif', `mengirim notifikasi "${judul}"`)).catch(() => {});
     return balas({ ok: true, tiket: tiketBaru });
   } catch (e) {
     console.error('[notif/kirim]', (e as Error).message);

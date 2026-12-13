@@ -1,10 +1,11 @@
 ---
 import AppLayout from '../../layouts/AppLayout.astro';
 
-import { INTI, jagaHalaman } from '../../lib/sesi';
+import { bisaPanel, jagaHalaman } from '../../lib/sesi';
 
-const sesi = await jagaHalaman(Astro.cookies, [...INTI, 'Sekretaris'], 60_000);
+const sesi = await jagaHalaman(Astro.cookies, 'sekretaris', 60_000);
 if (sesi instanceof Response) return sesi;
+const bolehNotif = bisaPanel(sesi.akun, 'notif');
 const GOOGLE_API_URL = '/api/sheets';
 const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
 ---
@@ -18,7 +19,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
 >
   <Fragment slot="hero-actions">
     <a href="/proposal" class="btn btn-secondary">📝 Buat Proposal</a>
-    <a href="/kirim-notif" class="btn btn-secondary">📨 Kirim Notifikasi</a>
+    {bolehNotif && <a href="/kirim-notif" class="btn btn-secondary">📨 Kirim Notifikasi</a>}
     <button id="btnTambah" type="button" class="btn btn-primary">+ Tambah Kegiatan</button>
   </Fragment>
 
@@ -288,9 +289,10 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
           </div>
         </div>
 
-        <div>
-          <button type="button" id="btnAmbilAbsensi" class="btn btn-secondary btn-block">📥 Ambil dari Absensi (per nama)</button>
-          <p id="infoAbsensi" class="form-hint" aria-live="polite">Mengisi jumlah hadir, persentase, dan daftar nama dari scan absensi hari ini. Lakukan sebelum absensi di-reset.</p>
+        <div class="space-y-2">
+          <div id="absenAgenda" class="surface-muted hidden max-h-56 overflow-y-auto p-3 text-sm" aria-live="polite"></div>
+          <button type="button" id="btnAmbilAbsensi" class="btn btn-secondary btn-block hidden">📥 Ambil dari Absensi harian (per nama)</button>
+          <p id="infoAbsensi" class="form-hint" aria-live="polite"></p>
         </div>
 
         <div>
@@ -843,7 +845,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
               <h3 class="font-bold text-slate-900 dark:text-white">${k.Judul_Besar || '-'}</h3>
               <span class="badge ${statusClass}">${statusIcon} ${statusBadge}</span>
             </div>
-            <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">🗓️ ${tglStr}</div>
+            <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">🗓️ ${tglStr}${Number(k.Jumlah_Hadir) ? ` · 👥 ${Number(k.Jumlah_Hadir)} hadir` : ''}</div>
             <div class="surface-muted mt-3 border-l-4 border-l-indigo-500 p-3">
               <div class="mb-1 text-[11px] font-bold tracking-wide text-indigo-600 uppercase dark:text-indigo-400">📖 Perkembangan Materi</div>
               <div class="text-sm text-slate-700 dark:text-slate-300">${laporanPreview}</div>
@@ -888,6 +890,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
             </div>
             <div class="mt-3"><span class="badge ${statusClass}">${statusBadge}</span></div>
           </div>
+          <div id="detailAbsensi" data-row="${k.Row}" class="surface-muted hidden p-4 text-sm"></div>
           ${k.Laporan_Materi ? `<div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-500/30 dark:bg-indigo-500/10"><div class="mb-2 text-xs font-bold text-indigo-600 uppercase dark:text-indigo-300">📖 Perkembangan Materi</div><div class="text-sm whitespace-pre-wrap">${k.Laporan_Materi}</div></div>` : ''}
           ${k.Catatan_Pelaksanaan ? `<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"><div class="mb-2 text-xs font-bold text-amber-600 uppercase dark:text-amber-300">📋 Catatan</div><div class="text-sm whitespace-pre-wrap">${k.Catatan_Pelaksanaan}</div></div>` : ''}
           ${k.Saran ? `<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10"><div class="mb-2 text-xs font-bold text-emerald-600 uppercase dark:text-emerald-300">💡 Saran</div><div class="text-sm whitespace-pre-wrap">${k.Saran}</div></div>` : ''}
@@ -896,6 +899,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       `;
       
       document.getElementById('detailLaporanContent').innerHTML = html;
+      isiAbsenDetail(k);
       document.getElementById('detailLaporanModal').classList.remove('hidden');
       document.getElementById('detailLaporanModal').classList.add('flex');
     };
@@ -1159,8 +1163,67 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       }
     });
 
+    // Daftar hadir yang dicatat Panel Admin untuk agenda ini (nama + jam)
+    async function ambilAbsensiAgenda(id) {
+      const h = await (await fetch('/api/absensi?agenda=' + encodeURIComponent(id))).json();
+      if (!h.ok) throw new Error(h.pesan || 'Gagal memuat absensi');
+      return h.daftar;
+    }
+
+    function htmlAbsensi(daftar) {
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+      const jam = (iso) => new Date(iso).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+      const hadir = daftar.filter(x => x.status === 'Hadir');
+      const izin = daftar.filter(x => x.status === 'Izin');
+      const perKelompok = (list) => [...new Set(list.map(x => x.kelompok || 'Tanpa kelompok'))].sort().map(g => {
+        const orang = list.filter(x => (x.kelompok || 'Tanpa kelompok') === g).sort((a, b) => a.waktu.localeCompare(b.waktu));
+        return `<div class="mt-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">${esc(g)} (${orang.length})</div><ol class="list-decimal pl-5">${orang.map(x => `<li>${esc(x.nama)} <span class="text-xs text-slate-400">${jam(x.waktu)}</span></li>`).join('')}</ol>`;
+      }).join('');
+      return `<div class="font-bold text-slate-900 dark:text-white">👥 Dari absensi: ${hadir.length} hadir · ${izin.length} izin</div>${perKelompok(hadir)}${izin.length ? '<div class="mt-3 font-bold text-amber-600 dark:text-amber-400">📝 Izin</div>' + perKelompok(izin) : ''}`;
+    }
+
+    async function isiAbsenLaporan(k) {
+      const kotak = document.getElementById('absenAgenda');
+      const tombol = document.getElementById('btnAmbilAbsensi');
+      const info = document.getElementById('infoAbsensi');
+      const masih = () => String(document.getElementById('laporanRowNumber').value) === String(k.Row);
+      tombol.classList.add('hidden');
+      info.textContent = '';
+      kotak.classList.remove('hidden');
+      kotak.textContent = 'Memuat daftar hadir…';
+      let daftar = [];
+      let galat = '';
+      try {
+        daftar = await ambilAbsensiAgenda(k.ID);
+      } catch (e) {
+        galat = e.message;
+      }
+      if (!masih()) return;
+      if (daftar.length) {
+        kotak.innerHTML = htmlAbsensi(daftar);
+        document.getElementById('inpJumlahHadir').value = daftar.filter(x => x.status === 'Hadir').length;
+        info.textContent = 'Terisi otomatis dari Panel Admin. Tekan Simpan untuk mengisi laporannya.';
+      } else {
+        kotak.classList.add('hidden');
+        tombol.classList.remove('hidden');
+        info.textContent = galat ? 'Daftar hadir per agenda belum bisa dimuat: ' + galat : 'Belum ada absensi untuk agenda ini di Panel Admin.';
+      }
+    }
+
+    async function isiAbsenDetail(k) {
+      const kotak = document.getElementById('detailAbsensi');
+      if (!kotak) return;
+      try {
+        const daftar = await ambilAbsensiAgenda(k.ID);
+        if (kotak.dataset.row !== String(k.Row) || !daftar.length) return;
+        kotak.innerHTML = htmlAbsensi(daftar);
+        kotak.classList.remove('hidden');
+      } catch (e) {
+        console.error('Absensi:', e);
+      }
+    }
+
     window.openLaporanModal = function(row, judul) {
-      document.getElementById('infoAbsensi').textContent = 'Mengisi jumlah hadir, persentase, dan daftar nama dari scan absensi hari ini. Lakukan sebelum absensi di-reset.';
       const k = allKegiatan.find(x => x.Row === row);
       if (!k) return;
       
@@ -1175,6 +1238,7 @@ const sekretarisNama = Astro.url.searchParams.get('nama') || 'Sekretaris';
       document.getElementById('inpLaporanMateri').value = k.Laporan_Materi || '';
       document.getElementById('inpCatatanPelaksanaan').value = k.Catatan_Pelaksanaan || '';
       document.getElementById('inpSaran').value = k.Saran || '';
+      isiAbsenLaporan(k);
       
       document.getElementById('laporanModal').classList.remove('hidden');
       document.getElementById('laporanModal').classList.add('flex');

@@ -1,6 +1,6 @@
 ---
 import AppLayout from '../../layouts/AppLayout.astro';
-import { idDari, jagaHalaman, PENGURUS, punya } from '../../lib/sesi';
+import { bisaPanel, idDari, jagaHalaman, PENGURUS, punya } from '../../lib/sesi';
 
 const userId = Astro.url.searchParams.get('id') || '';
 const userNama = Astro.url.searchParams.get('nama') || '';
@@ -12,7 +12,7 @@ if (!userId) {
 const sesi = await jagaHalaman(Astro.cookies);
 if (sesi instanceof Response) return sesi;
 // Anggota biasa hanya boleh membuka halamannya sendiri
-if (idDari(sesi.akun) !== userId.trim() && !punya(sesi.akun, PENGURUS)) {
+if (idDari(sesi.akun) !== userId.trim() && !punya(sesi.akun, PENGURUS) && !bisaPanel(sesi.akun, 'absen')) {
   return Astro.redirect('/');
 }
 

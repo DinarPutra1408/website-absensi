@@ -2,16 +2,18 @@
 import AppLayout from '../layouts/AppLayout.astro';
 import { waktuMulai, labelWaktu, type Kegiatan } from '../lib/pengingat';
 
-import { jagaHalaman, PENGURUS, punya } from '../lib/sesi';
+import { bisaPanel, cekRab, jagaHalaman, punya } from '../lib/sesi';
 
 const sesi = await jagaHalaman(Astro.cookies);
 if (sesi instanceof Response) return sesi;
 const nama = Astro.url.searchParams.get('nama') || '';
+const boleh = bisaPanel(sesi.akun, 'proposal') || bisaPanel(sesi.akun, 'bendahara');
+const izin = { boleh, ketum: punya(sesi.akun, ['Ketua Umum']), bendahara: cekRab(sesi.akun) };
 
 // Agenda dari Sekretaris, untuk mengisi proposal secara otomatis
 let agenda: { id: string; label: string; data: string }[] = [];
 try {
-  const data: any = punya(sesi.akun, PENGURUS) ? sesi.data : {};
+  const data: any = boleh ? sesi.data : {};
   agenda = ((data.jadwalKegiatan?.data ?? []) as (Kegiatan & { Jam_Selesai?: string; Sesi_JSON?: string })[])
     .map((k) => ({ k, mulai: waktuMulai(k) }))
     .filter((x) => x.mulai !== null)
@@ -63,7 +65,7 @@ try {
     </div>
   </section>
 
-  <div id="prApp" class="hidden space-y-4 sm:space-y-6">
+  <div id="prApp" data-izin={JSON.stringify(izin)} class="hidden space-y-4 sm:space-y-6">
     <section class="card">
       <div class="card-body space-y-3">
         <div>
@@ -84,7 +86,7 @@ try {
       <div class="card-header">
         <div>
           <h2 class="section-title">Persetujuan online</h2>
-          <p class="section-desc">Diajukan → diperiksa Bendahara → di-ACC Ketua Umum. Hanya Ketua Umum yang bisa mencetak.</p>
+          <p class="section-desc">Diajukan → diperiksa Bendahara → di-ACC Ketua Umum. Ketua Umum bisa mengubah RAB dan mencetak.</p>
         </div>
         <button type="button" id="prMuat" class="btn btn-ghost btn-sm">↻ Muat ulang</button>
       </div>
@@ -231,14 +233,8 @@ try {
 
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 
-  const PENGURUS = ['Admin', 'Ketua Umum', 'Wakil Ketua', 'Ketua', 'Sekretaris', 'Bendahara'];
-  let akun: { role?: string } | null = null;
-  try {
-    akun = JSON.parse(sessionStorage.getItem('mm_login_data') || localStorage.getItem('mm_login_data') || 'null');
-  } catch {
-    akun = null;
-  }
-  const boleh = String(akun?.role || '').split(',').some((r) => PENGURUS.includes(r.trim()));
+  const izin: { boleh: boolean; ketum: boolean; bendahara: boolean } = JSON.parse($('#prApp').dataset.izin!);
+  const boleh = izin.boleh;
   $(boleh ? '#prApp' : '#prTanpaAkses').classList.remove('hidden');
 
   // ---------- Data draf ----------
@@ -451,9 +447,8 @@ try {
     return `<div class="blok-ttd" style="margin-top:14pt;font-size:10pt">${orang.map(([ket, nm, w]) => `<p>✔ ${ket} secara online: ${esc(nm)}, ${waktuSingkat(w)}</p>`).join('')}</div>`;
   }
 
-  const peranSaya = String(akun?.role || '').split(',').map((r) => r.trim());
-  const ketuaUmum = peranSaya.includes('Ketua Umum');
-  const bendahara = peranSaya.includes('Bendahara');
+  const ketuaUmum = izin.ketum;
+  const bendahara = izin.bendahara;
 
   function pesan(ok: boolean, teks: string) {
     const el = $('#prPesan');
@@ -507,6 +502,7 @@ try {
     if (ketuaUmum) {
       if (p.Status === 'Diperiksa') aksi.append(tombol('✅ ACC', 'btn btn-success btn-sm', () => putuskan(p, 'setuju')));
       if (p.Status !== 'Ditolak') {
+        aksi.append(tombol('💰 Ubah RAB', 'btn btn-secondary btn-sm', () => ubahRab(p, kotak)));
         aksi.append(
           tombol('✏️ Kembalikan', 'btn btn-warning btn-sm', () => putuskan(p, 'revisi')),
           tombol('❌ Tolak', 'btn btn-danger-soft btn-sm', () => putuskan(p, 'tolak')),
@@ -522,6 +518,36 @@ try {
     }
     kotak.append(aksi);
     return kotak;
+  }
+
+  // Ketua Umum mengubah anggaran langsung di kartu proposal (status tidak diulang)
+  async function ubahRab(p: any, kotak: HTMLElement) {
+    const lama = kotak.querySelector('[data-ubah-rab]');
+    if (lama) return void lama.remove();
+    const h = await api('ambil', { id: p.ID });
+    if (!h) return;
+    let anggaran;
+    try {
+      anggaran = rapikanRab(JSON.parse(h.proposal.Data_JSON).anggaran);
+    } catch {
+      return pesan(false, 'Data proposal rusak.');
+    }
+    const panel = document.createElement('div');
+    panel.dataset.ubahRab = '';
+    panel.className = 'space-y-2 border-t border-slate-200 pt-2 dark:border-slate-700';
+    const editor = document.createElement('div');
+    editorRab(editor, anggaran, () => {});
+    const simpanRab = tombol('💾 Simpan RAB', 'btn btn-primary btn-block', async () => {
+      (simpanRab as HTMLButtonElement).disabled = true;
+      const jumlah = totalRab(anggaran);
+      const hasil = await api('rab', { id: p.ID, versi: h.proposal.Diubah, sebagai: 'ketua', anggaran: JSON.stringify(anggaran), total: jumlah ? rp(jumlah) : '' });
+      (simpanRab as HTMLButtonElement).disabled = false;
+      if (!hasil) return;
+      await muatDaftar();
+      pesan(true, 'RAB tersimpan. Pembuat proposal diberi tahu.');
+    });
+    panel.append(editor, simpanRab);
+    kotak.append(panel);
   }
 
   async function muatDaftar() {

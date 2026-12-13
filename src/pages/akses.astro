@@ -1,0 +1,162 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import { aksesDari, idDari, jagaHalaman, JABATAN_DIATUR, kelompokDari, PANEL, peranDari } from '../lib/sesi';
+
+const sesi = await jagaHalaman(Astro.cookies, ['Ketua Umum']);
+if (sesi instanceof Response) return sesi;
+const nama = Astro.url.searchParams.get('nama') || '';
+
+const anggota = sesi.data.users
+  .filter((u) => idDari(u) && !peranDari(u).includes('Admin'))
+  .map((u) => ({
+    id: idDari(u),
+    nama: String(u.Nama ?? '').trim(),
+    kelompok: kelompokDari(u),
+    peran: peranDari(u).filter((p) => p !== 'User'),
+    akses: aksesDari(u),
+  }))
+  .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+---
+
+<AppLayout
+  title="Hak Akses · MM Tandes Barat"
+  role="akses"
+  nama={nama}
+  width="lg"
+  heading="Hak Akses"
+  subheading="Atur jabatan dan panel yang boleh dibuka tiap anggota. Hanya Ketua Umum yang bisa mengubah."
+>
+  <div id="akData" data-anggota={JSON.stringify(anggota)} data-panel={JSON.stringify(PANEL)} data-jabatan={JSON.stringify(JABATAN_DIATUR)} class="space-y-4">
+    <section class="card">
+      <div class="card-body space-y-3">
+        <input type="search" id="akCari" class="input" placeholder="Cari nama atau ID anggota…" autocomplete="off" aria-label="Cari anggota" />
+        <p id="akKet" class="form-hint"></p>
+        <div id="akDaftar" class="space-y-2"></div>
+      </div>
+    </section>
+  </div>
+</AppLayout>
+
+<script>
+  type Orang = { id: string; nama: string; kelompok: string; peran: string[]; akses: string[] };
+  type Panel = { kunci: string; label: string; jabatan: string[] };
+  const data = document.getElementById('akData')!;
+  const anggota: Orang[] = JSON.parse(data.dataset.anggota!);
+  const PANEL: Panel[] = JSON.parse(data.dataset.panel!);
+  const JABATAN: string[] = JSON.parse(data.dataset.jabatan!);
+  const cari = document.getElementById('akCari') as HTMLInputElement;
+  let terbuka = '';
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, kelas = '', teks = '') {
+    const e = document.createElement(tag);
+    if (kelas) e.className = kelas;
+    if (teks) e.textContent = teks;
+    return e;
+  }
+  const namaPanel = (k: string) => PANEL.find((p) => p.kunci === k)?.label ?? k;
+  const ringkas = (o: Orang) => [o.peran.join(', '), o.akses.length ? 'Izin: ' + o.akses.map(namaPanel).join(', ') : ''].filter(Boolean).join(' · ') || 'Anggota biasa';
+
+  function centang(label: string, nilai: boolean, mati: boolean, ket = '') {
+    const l = el('label', 'flex items-center gap-2 py-1 text-sm');
+    const c = el('input', 'size-4 shrink-0 accent-indigo-600');
+    c.type = 'checkbox';
+    c.checked = nilai;
+    c.disabled = mati;
+    const t = el('span', mati ? 'text-slate-500 dark:text-slate-400' : '', label);
+    if (ket) t.append(el('span', 'ml-1 text-xs text-slate-400', ket));
+    l.append(c, t);
+    return { l, c };
+  }
+
+  function editor(o: Orang) {
+    const kotak = el('div', 'space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700');
+    const jabatan = new Set(o.peran.filter((p) => JABATAN.includes(p)));
+    const akses = new Set(o.akses);
+    const semuaPeran = () => [...o.peran.filter((p) => !JABATAN.includes(p)), ...jabatan];
+
+    const kotakPanel = el('div');
+    function isiPanel() {
+      kotakPanel.replaceChildren(
+        el('div', 'label', 'Panel yang boleh dibuka'),
+        ...PANEL.map((p) => {
+          const dariJabatan = p.jabatan.some((j) => semuaPeran().includes(j));
+          const { l, c } = centang(p.label, dariJabatan || akses.has(p.kunci), dariJabatan, dariJabatan ? '(dari jabatan)' : '');
+          c.addEventListener('change', () => (c.checked ? akses.add(p.kunci) : akses.delete(p.kunci)));
+          return l;
+        }),
+      );
+    }
+
+    const kotakJabatan = el('div');
+    kotakJabatan.append(el('div', 'label', 'Jabatan'));
+    if (o.peran.includes('Ketua Umum')) kotakJabatan.append(centang('Ketua Umum', true, true, '(tidak bisa dicabut)').l);
+    JABATAN.forEach((j) => {
+      const { l, c } = centang(j, jabatan.has(j), false);
+      c.addEventListener('change', () => {
+        c.checked ? jabatan.add(j) : jabatan.delete(j);
+        isiPanel();
+      });
+      kotakJabatan.append(l);
+    });
+    isiPanel();
+
+    const pesan = el('div', 'alert hidden');
+    pesan.setAttribute('aria-live', 'polite');
+    const simpan = el('button', 'btn btn-primary btn-block', 'Simpan hak akses');
+    simpan.type = 'button';
+    simpan.addEventListener('click', async () => {
+      simpan.disabled = true;
+      simpan.textContent = 'Menyimpan…';
+      let h: any = {};
+      try {
+        const res = await fetch('/api/akses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: o.id, jabatan: [...jabatan], akses: [...akses] }) });
+        h = await res.json();
+      } catch {
+        h = { pesan: 'Gagal. Periksa koneksi internet.' };
+      }
+      simpan.disabled = false;
+      simpan.textContent = 'Simpan hak akses';
+      if (h.ok) {
+        o.peran = String(h.role).split(',').map((x) => x.trim()).filter((x) => x && x !== 'User');
+        o.akses = String(h.akses).split(',').filter(Boolean);
+        terbuka = '';
+        gambar(`Tersimpan: ${o.nama} — ${ringkas(o)}`);
+      } else {
+        pesan.textContent = h.pesan || 'Gagal menyimpan.';
+        pesan.className = 'alert alert-error';
+      }
+    });
+
+    const dua = el('div', 'grid gap-4 sm:grid-cols-2');
+    dua.append(kotakJabatan, kotakPanel);
+    kotak.append(dua, pesan, simpan);
+    return kotak;
+  }
+
+  function gambar(kabar = '') {
+    const q = cari.value.trim().toLowerCase();
+    const hasil = q ? anggota.filter((o) => o.nama.toLowerCase().includes(q) || o.id.toLowerCase().includes(q)) : anggota.filter((o) => o.peran.length || o.akses.length);
+    document.getElementById('akKet')!.textContent = kabar || (q ? `${hasil.length} orang cocok${hasil.length > 30 ? ', ditampilkan 30' : ''}` : `${hasil.length} orang punya jabatan atau izin. Cari nama untuk menambah.`);
+    document.getElementById('akDaftar')!.replaceChildren(
+      ...hasil.slice(0, q ? 30 : 100).map((o) => {
+        const kartu = el('div', 'surface-muted space-y-2 p-3');
+        const kepala = el('button', 'flex w-full items-center justify-between gap-2 text-left');
+        kepala.type = 'button';
+        kepala.setAttribute('aria-expanded', String(terbuka === o.id));
+        const kiri = el('span', 'min-w-0');
+        kiri.append(el('span', 'block truncate text-sm font-bold text-slate-900 dark:text-white', o.nama), el('span', 'block text-xs text-slate-500 dark:text-slate-400', `${o.id} · ${o.kelompok || '-'} · ${ringkas(o)}`));
+        kepala.append(kiri, el('span', 'shrink-0 text-xs font-semibold text-indigo-600 dark:text-indigo-400', terbuka === o.id ? 'Tutup' : 'Atur'));
+        kepala.addEventListener('click', () => {
+          terbuka = terbuka === o.id ? '' : o.id;
+          gambar();
+        });
+        kartu.append(kepala);
+        if (terbuka === o.id) kartu.append(editor(o));
+        return kartu;
+      }),
+    );
+  }
+
+  cari.addEventListener('input', () => gambar());
+  gambar();
+</script>
