@@ -18,22 +18,38 @@ function sesiDari(k: Baris) {
   }
 }
 
-// Agenda dari Sekretaris, lengkap dengan capaian materi terakhir sebelum agenda itu (dari laporan kegiatan)
+// Agenda dari Sekretaris
 const semua = ((sesi.data.jadwalKegiatan?.data ?? []) as Baris[])
   .map((k) => ({ k, mulai: waktuMulai(k) }))
   .filter((x): x is { k: Baris; mulai: number } => x.mulai !== null)
   .sort((a, b) => a.mulai - b.mulai);
 const sekarang = Date.now();
+const kunciDari = (k: Baris, mulai: number) => teks(k.ID) || String(mulai);
+const namaDari = (k: Baris) => teks(k.Judul_Besar) || 'Kegiatan';
+
+// Laporan tiap agenda (terbaru dulu), untuk "materi sebelumnya". Isian kosong atau cuma "-" dilewati
+const riwayat = [...semua].reverse().map(({ k, mulai }) => {
+  const ada = (v: string) => (v.length > 3 ? v : '');
+  // Daftar nama yang hadir tidak ikut: teks ini dikirim ke grup WA
+  const catatan = ada(teks(k.Catatan_Pelaksanaan).replace(/=== DAFTAR HADIR ===[\s\S]*?=== AKHIR DAFTAR ===/g, '').trim());
+  const saran = ada(teks(k.Saran));
+  return {
+    kunci: kunciDari(k, mulai),
+    mulai,
+    label: `${namaDari(k)} — ${labelWaktu(mulai)}`,
+    batal: /batal|tunda/i.test(`${teks(k.Status)} ${teks(k.Status_Pelaksanaan)}`),
+    isi: [ada(teks(k.Laporan_Materi)), catatan && `Catatan/pembahasan:\n${catatan}`, saran && `Saran:\n${saran}`].filter(Boolean).join('\n\n'),
+  };
+});
+
 const agenda = semua
   .map(({ k, mulai }) => {
-    // Laporan kosong atau cuma "-" dilewati
-    const laporan = semua.filter((x) => x.mulai < mulai && teks(x.k.Laporan_Materi).length > 3).pop();
     const daftarSesi = sesiDari(k);
     return {
-      kunci: teks(k.ID) || String(mulai),
+      kunci: kunciDari(k, mulai),
       mulai,
       lewat: mulai < sekarang - 12 * 3600_000,
-      nama: teks(k.Judul_Besar) || 'Kegiatan',
+      nama: namaDari(k),
       waktu: labelWaktu(mulai),
       tanggal: new Date(mulai).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
       jam: [teks(k.Jam_Mulai), teks(k.Jam_Selesai)].filter(Boolean).join(' - ') + ' WIB',
@@ -42,8 +58,6 @@ const agenda = semua
       peserta: teks(k.Peserta),
       sesi: daftarSesi,
       pengajar: teks(k.Pengajar),
-      capaian: laporan ? teks(laporan.k.Laporan_Materi) : '',
-      sumber: laporan ? `${teks(laporan.k.Judul_Besar)} (${labelWaktu(laporan.mulai)})` : '',
     };
   })
   // Yang akan datang (terdekat dulu), lalu yang sudah lewat (terbaru dulu)
@@ -61,7 +75,7 @@ const agenda = semua
     <a href="/kirim-notif" class="btn btn-secondary">📨 Kirim Notifikasi</a>
   </Fragment>
 
-  <div id="pnApp" data-agenda={JSON.stringify(agenda)} class="space-y-4 sm:space-y-6">
+  <div id="pnApp" data-agenda={JSON.stringify(agenda)} data-riwayat={JSON.stringify(riwayat)} class="space-y-4 sm:space-y-6">
     <section class="card">
       <div class="card-body space-y-3">
         <div>
@@ -80,9 +94,14 @@ const agenda = semua
       <div class="card-header"><h2 class="section-title">2. Materi</h2></div>
       <div class="card-body space-y-3">
         <div>
-          <label class="label" for="pnCapaian">Materi sebelumnya (otomatis dari laporan Sekretaris)</label>
-          <textarea id="pnCapaian" class="input" rows="5" placeholder="Belum ada laporan materi sebelumnya. Bisa diketik di sini."></textarea>
+          <label class="label" for="pnDari">Materi sebelumnya diambil dari agenda</label>
+          <select id="pnDari" class="input"></select>
+        </div>
+        <div>
+          <label class="label" for="pnCapaian">Materi sebelumnya</label>
+          <textarea id="pnCapaian" class="input" rows="6" placeholder="Belum ada laporan materi sebelumnya. Bisa diketik di sini."></textarea>
           <p id="pnSumber" class="form-hint"></p>
+          <button type="button" id="pnIsiUlang" class="btn btn-secondary btn-sm mt-2 hidden">↺ Isi ulang dari laporan</button>
         </div>
         <div>
           <label class="label" for="pnLanjut">Materi selanjutnya (otomatis dari susunan acara agenda)</label>
@@ -147,15 +166,16 @@ const agenda = semua
 
 <script>
   type Sesi = { waktu: string; materi: string; pengajar: string };
-  type Agenda = { kunci: string; lewat: boolean; nama: string; waktu: string; tanggal: string; jam: string; tempat: string; mc: string; peserta: string; sesi: Sesi[]; pengajar: string; capaian: string; sumber: string };
+  type Agenda = { kunci: string; mulai: number; lewat: boolean; nama: string; waktu: string; tanggal: string; jam: string; tempat: string; mc: string; peserta: string; sesi: Sesi[]; pengajar: string };
+  type Laporan = { kunci: string; mulai: number; label: string; batal: boolean; isi: string };
   type Kontak = { ID: string; Kategori: string; Nama: string; Nomor: string };
 
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
   const nilai = (s: string) => $<HTMLInputElement>(s).value.trim();
   const agenda: Agenda[] = JSON.parse($('#pnApp').dataset.agenda || '[]');
   const hariIni = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
-  const terakhir = agenda.find((a) => a.capaian);
-  const tanpaAgenda: Agenda = { kunci: 'hari-' + hariIni, lewat: false, nama: '', waktu: '', tanggal: '', jam: '', tempat: '', mc: '', peserta: '', sesi: [], pengajar: '', capaian: terakhir?.capaian || '', sumber: terakhir?.sumber || '' };
+  const riwayat: Laporan[] = JSON.parse($('#pnApp').dataset.riwayat || '[]');
+  const tanpaAgenda: Agenda = { kunci: 'hari-' + hariIni, mulai: Date.now(), lewat: false, nama: '', waktu: '', tanggal: '', jam: '', tempat: '', mc: '', peserta: '', sesi: [], pengajar: '' };
 
   const pilihan = $<HTMLSelectElement>('#pnAgenda');
   agenda.forEach((a) => pilihan.add(new Option(`${a.lewat ? '(lewat) ' : ''}${a.nama} — ${a.waktu}`, a.kunci)));
@@ -228,14 +248,56 @@ const agenda = semua
     ].filter(Boolean).join('\n');
   }
 
+  const sebelumnya = (a: Agenda) => riwayat.filter((r) => r.mulai < a.mulai && r.kunci !== a.kunci);
+  const otomatis = (a: Agenda) => sebelumnya(a).find((r) => r.isi && !r.batal);
+
   function isiAgenda() {
     const a = terpilih();
     const s = simpanan()[a.kunci] || {};
-    $<HTMLTextAreaElement>('#pnCapaian').value = s.capaian ?? a.capaian;
+    const daftar = sebelumnya(a);
+    const auto = otomatis(a);
+    const dipilih = daftar.find((r) => r.kunci === s.dari && r.isi);
+
+    const dari = $<HTMLSelectElement>('#pnDari');
+    dari.replaceChildren(
+      new Option(auto ? `Otomatis: ${auto.label}` : 'Belum ada agenda sebelumnya yang dilaporkan', ''),
+      ...daftar.map((r) => {
+        const o = new Option(r.isi ? r.label : `${r.label} (belum ada laporan)`, r.kunci);
+        o.disabled = !r.isi;
+        return o;
+      }),
+    );
+    dari.value = dipilih?.kunci ?? '';
+
+    const sumber = dipilih ?? auto;
+    $<HTMLTextAreaElement>('#pnCapaian').value = s.capaian ?? sumber?.isi ?? '';
     $<HTMLTextAreaElement>('#pnLanjut').value = s.lanjut ?? materiOtomatis(a);
     $('#pnInfo').textContent = a.nama ? [a.tanggal, a.jam, a.tempat].filter(Boolean).join(' • ') : '';
-    $('#pnSumber').textContent = a.sumber ? `Diambil dari laporan: ${a.sumber}` : '';
+    tandaiSumber();
     susunPesan();
+  }
+
+  function tandaiSumber() {
+    const a = terpilih();
+    const s = simpanan()[a.kunci] || {};
+    const sumber = sebelumnya(a).find((r) => r.kunci === s.dari && r.isi) ?? otomatis(a);
+    const diubah = s.capaian !== undefined;
+    $('#pnSumber').textContent = diubah
+      ? 'Sudah kamu ubah sendiri (tersimpan di HP ini).'
+      : sumber
+        ? `Diambil dari laporan: ${sumber.label}`
+        : 'Isi laporan kegiatan di Panel Sekretaris supaya terisi otomatis.';
+    $('#pnIsiUlang').classList.toggle('hidden', !diubah || !sumber);
+  }
+
+  /** Ganti sumber materi: ketikan lama untuk agenda ini dibuang, diisi lagi dari laporan */
+  function pakaiSumber(kunciLaporan: string) {
+    const s = simpanan();
+    const kunci = terpilih().kunci;
+    s[kunci] = { ...s[kunci], dari: kunciLaporan };
+    delete s[kunci].capaian;
+    localStorage.setItem(KUNCI, JSON.stringify(s));
+    isiAgenda();
   }
   function ingatIsian(kolom: 'capaian' | 'lanjut', id: string) {
     const s = simpanan();
@@ -446,7 +508,12 @@ const agenda = semua
     isiAgenda();
     muat();
   });
-  $('#pnCapaian').addEventListener('input', () => ingatIsian('capaian', '#pnCapaian'));
+  $('#pnCapaian').addEventListener('input', () => {
+    ingatIsian('capaian', '#pnCapaian');
+    tandaiSumber();
+  });
+  $('#pnDari').addEventListener('change', () => pakaiSumber($<HTMLSelectElement>('#pnDari').value));
+  $('#pnIsiUlang').addEventListener('click', () => pakaiSumber($<HTMLSelectElement>('#pnDari').value));
   $('#pnLanjut').addEventListener('input', () => ingatIsian('lanjut', '#pnLanjut'));
 
   $('#pnSalin').addEventListener('click', async (e) => {
