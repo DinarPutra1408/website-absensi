@@ -1,10 +1,12 @@
 ---
 import AppLayout from '../../layouts/AppLayout.astro';
 
-import { jagaHalaman } from '../../lib/sesi';
+import { INTI, jagaHalaman, punya } from '../../lib/sesi';
 
 const sesi = await jagaHalaman(Astro.cookies, 'ketua', 60_000);
 if (sesi instanceof Response) return sesi;
+// Status pengurus (Ketua, Sekretaris, dst.) hanya boleh diubah pengurus inti
+const bisaUbahStatusPengurus = punya(sesi.akun, INTI);
 const GOOGLE_API_URL = '/api/sheets';
 const ketuaNama = Astro.url.searchParams.get('nama') || 'Ketua';
 const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
@@ -30,7 +32,7 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
     <button id="btnBukaTambah" type="button" class="btn btn-primary">+ Tambah Anggota</button>
   </Fragment>
 
-  <div id="ketuaDashboard" data-api={GOOGLE_API_URL} data-kelompok={ketuaKelompok} data-nama={ketuaNama} class="space-y-4 sm:space-y-6">
+  <div id="ketuaDashboard" data-api={GOOGLE_API_URL} data-kelompok={ketuaKelompok} data-nama={ketuaNama} data-inti={bisaUbahStatusPengurus ? '1' : '0'} class="space-y-4 sm:space-y-6">
 
     <!-- STATISTIK -->
     <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
@@ -75,6 +77,25 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
             Menampilkan <span id="searchShowing" class="font-bold text-indigo-600 dark:text-indigo-400"></span> dari <span id="searchTotal" class="font-bold"></span> anggota
           </div>
         </div>
+      </div>
+
+      <div class="mx-4 mt-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-3.5 py-3 text-xs leading-relaxed text-slate-600 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-slate-300">
+        <p class="font-semibold text-indigo-700 dark:text-indigo-300">✏️ Semua data anggota bisa diubah langsung di sini</p>
+        <p class="mt-1">Ketuk <b>Edit</b> di baris anggota untuk mengubah nama, gender, kelompok, dan <b>status anggota</b>. Perubahan langsung tersimpan ke spreadsheet, tidak perlu buka Google Sheets.</p>
+        <ul class="mt-1.5 list-disc space-y-0.5 pl-4">
+          <li><b>Aktif</b>: dihitung di persentase kehadiran.</li>
+          <li><b>Berhenti, Pindah, Mondok</b>: tidak dihitung di persentase, tapi tetap boleh absen dan datanya tidak hilang. Kembalikan ke Aktif kapan saja.</li>
+          <li><b>Hapus</b> hanya untuk data salah input, karena permanen. Kalau orangnya sudah tidak ikut, pilih Berhenti saja.</li>
+        </ul>
+      </div>
+
+      <div class="flex items-center gap-2 px-4 pt-3">
+        <label for="filterStatus" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Tampilkan</label>
+        <select id="filterStatus" class="input w-auto py-1.5 text-sm">
+          <option value="semua">Semua anggota</option>
+          <option value="aktif">Aktif saja</option>
+          <option value="nonaktif">Tidak aktif saja</option>
+        </select>
       </div>
 
       <p class="px-4 pt-2 text-[11px] text-slate-400 sm:hidden">Geser ke samping untuk lihat kolom lain →</p>
@@ -174,6 +195,16 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
             </select>
           </div>
         </div>
+        <div>
+          <label class="label" for="editStatus">Status anggota</label>
+          <select id="editStatus" class="input">
+            <option value="Aktif">Aktif</option>
+            <option value="Berhenti">Berhenti</option>
+            <option value="Pindah">Pindah</option>
+            <option value="Mondok">Mondok</option>
+          </select>
+          <p id="editStatusInfo" class="mt-1 text-xs text-slate-500 dark:text-slate-400">Selain Aktif, anggota tidak dihitung di persentase kehadiran.</p>
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" id="btnBatalEdit" class="btn btn-secondary flex-1">Batal</button>
@@ -206,6 +237,7 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
     const API_URL = document.getElementById('ketuaDashboard')?.getAttribute('data-api') || '';
     const NAMA_KETUA = document.getElementById('ketuaDashboard')?.getAttribute('data-nama') || '';
     const KELOMPOK_KETUA = document.getElementById('ketuaDashboard')?.getAttribute('data-kelompok') || '';
+    const BISA_UBAH_STATUS_PENGURUS = document.getElementById('ketuaDashboard')?.getAttribute('data-inti') === '1';
 
     let allMembers = [];
     let filteredMembers = [];
@@ -218,28 +250,28 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
     const searchTotal = document.getElementById('searchTotal');
     const emptyState = document.getElementById('emptyState');
 
-    // SEARCH FUNCTION
-    searchInput?.addEventListener('input', function(e) {
-      const keyword = e.target.value.toLowerCase().trim();
-      
-      if (keyword === '') {
-        filteredMembers = [...allMembers];
-        searchInfo.classList.add('hidden');
-        searchResultCount.classList.add('hidden');
-      } else {
-        filteredMembers = allMembers.filter(member => 
-          member.Nama.toLowerCase().includes(keyword) ||
-          (member.ID_User && member.ID_User.toLowerCase().includes(keyword))
-        );
-        
-        searchShowing.textContent = filteredMembers.length;
-        searchTotal.textContent = allMembers.length;
-        searchInfo.classList.remove('hidden');
-        searchResultCount.textContent = `${filteredMembers.length} hasil`;
-        searchResultCount.classList.remove('hidden');
-      }
+    // Cari nama/ID + saring status, dipakai bersama
+    const filterStatus = document.getElementById('filterStatus');
+    function terapkanFilter() {
+      const keyword = (searchInput?.value || '').toLowerCase().trim();
+      const mode = filterStatus?.value || 'semua';
+      filteredMembers = allMembers.filter(member => {
+        if (mode === 'aktif' && !isAktif(member)) return false;
+        if (mode === 'nonaktif' && isAktif(member)) return false;
+        if (!keyword) return true;
+        return String(member.Nama || '').toLowerCase().includes(keyword) ||
+          String(member.ID_User || '').toLowerCase().includes(keyword);
+      });
+      const disaring = keyword !== '' || mode !== 'semua';
+      searchShowing.textContent = filteredMembers.length;
+      searchTotal.textContent = allMembers.length;
+      searchInfo.classList.toggle('hidden', !disaring);
+      searchResultCount.textContent = `${filteredMembers.length} hasil`;
+      searchResultCount.classList.toggle('hidden', keyword === '');
       renderTable();
-    });
+    }
+    searchInput?.addEventListener('input', terapkanFilter);
+    filterStatus?.addEventListener('change', terapkanFilter);
 
     // Refresh Button
     document.getElementById('btnRefresh')?.addEventListener('click', () => {
@@ -263,8 +295,6 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
           return userKelompok.toString().trim().toLowerCase() === KELOMPOK_KETUA.toLowerCase();
         });
 
-        filteredMembers = [...allMembers];
-
         // Status_Anggota: Aktif / Berhenti / Pindah / Mondok (kosong = Aktif). Persentase hanya anggota Aktif.
         let totalHadir = 0, totalIzin = 0, hadirAktif = 0;
         const aktifMembers = allMembers.filter(isAktif);
@@ -285,7 +315,7 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         document.getElementById('statIzin').textContent = totalIzin;
         document.getElementById('statPersen').textContent = persentase + '%';
 
-        renderTable();
+        terapkanFilter();
 
       } catch (error) {
         console.error('[Ketua Dashboard] Error:', error);
@@ -343,7 +373,10 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
           '<td data-label="Gender"><span class="badge ' + genderClass + '">' + escapeHtml(gender) + '</span></td>' +
           '<td data-label="Aksi">' +
             '<div class="flex justify-end gap-1.5 sm:justify-center">' +
-              '<button type="button" onclick="openEditUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\',\'' + gender + '\',\'' + escapeHtml(kelompok).replace(/'/g, "\\'") + '\')" class="btn btn-sm btn-secondary">Edit</button>' +
+              '<button type="button" onclick="openEditUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\',\'' + gender + '\',\'' + escapeHtml(kelompok).replace(/'/g, "\\'") + '\',\'' + escapeHtml(statusAnggota(member)).replace(/'/g, "\\'") + '\',' + (isPengurus ? 'true' : 'false') + ')" class="btn btn-sm btn-secondary">Edit</button>' +
+              ((isPengurus && !BISA_UBAH_STATUS_PENGURUS) ? '' : (isAktif(member)
+                ? '<button type="button" onclick="ubahStatusCepat(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\',\'Berhenti\')" class="btn btn-sm btn-secondary">Berhentikan</button>'
+                : '<button type="button" onclick="ubahStatusCepat(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\',\'Aktif\')" class="btn btn-sm btn-primary">Aktifkan</button>')) +
               (isPengurus ? '' : '<button type="button" onclick="openHapusUser(\'' + userId + '\',\'' + escapeHtml(nama).replace(/'/g, "\\'") + '\')" class="btn btn-sm btn-danger-soft">Hapus</button>') +
             '</div>' +
           '</td>' +
@@ -454,11 +487,23 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
     // ==========================================
     const modalEdit = document.getElementById('modalEditUser');
     
-    window.openEditUser = function(userId, nama, gender, kelompok) {
+    window.openEditUser = function(userId, nama, gender, kelompok, status, isPengurus) {
       document.getElementById('editUserId').value = userId;
       document.getElementById('editNama').value = nama;
       document.getElementById('editGender').value = gender;
       document.getElementById('editKelompok').value = kelompok;
+      const selStatus = document.getElementById('editStatus');
+      // Status di luar 4 pilihan (dari Buku Induk) tetap ditampilkan supaya tidak berubah diam-diam
+      if (status && !Array.from(selStatus.options).some(o => o.value.toLowerCase() === status.toLowerCase())) {
+        selStatus.add(new Option(status, status));
+      }
+      const cocok = Array.from(selStatus.options).find(o => o.value.toLowerCase() === (status || 'Aktif').toLowerCase());
+      selStatus.value = cocok ? cocok.value : 'Aktif';
+      const kunci = !!isPengurus && !BISA_UBAH_STATUS_PENGURUS;
+      selStatus.disabled = kunci;
+      document.getElementById('editStatusInfo').textContent = kunci
+        ? 'Status pengurus hanya bisa diubah Ketua Umum atau Wakil Ketua.'
+        : 'Selain Aktif, anggota tidak dihitung di persentase kehadiran.';
       modalEdit.classList.remove('hidden');
       modalEdit.classList.add('flex');
     };
@@ -473,6 +518,7 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
       const nama = document.getElementById('editNama').value;
       const gender = document.getElementById('editGender').value;
       const kelompok = document.getElementById('editKelompok').value;
+      const selStatus = document.getElementById('editStatus');
 
       if (!nama) return alert('Nama tidak boleh kosong!');
 
@@ -484,6 +530,8 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         kelompok: kelompok,
         ketua_kelompok: KELOMPOK_KETUA
       });
+      // Kalau dikunci (akun pengurus), status tidak ikut dikirim
+      if (!selStatus.disabled) payload.set('status_anggota', selStatus.value);
 
       try {
         const res = await fetch(API_URL, {
@@ -505,6 +553,32 @@ const ketuaKelompok = Astro.url.searchParams.get('kelompok') || '';
         alert('Terjadi kesalahan: ' + err.message);
       }
     });
+
+    // Tombol cepat Berhentikan / Aktifkan (hanya ganti status, data lain tidak disentuh)
+    window.ubahStatusCepat = async function(userId, nama, statusBaru) {
+      const pesan = statusBaru === 'Aktif'
+        ? 'Aktifkan lagi "' + nama + '"? Dia akan dihitung di persentase kehadiran.'
+        : 'Berhentikan "' + nama + '"? Datanya tidak dihapus, hanya tidak dihitung di persentase kehadiran. Bisa diaktifkan lagi kapan saja.';
+      if (!confirm(pesan)) return;
+      const payload = new URLSearchParams({
+        action: 'update_user_kelompok',
+        user_id: userId,
+        status_anggota: statusBaru,
+        ketua_kelompok: KELOMPOK_KETUA
+      });
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payload.toString()
+        });
+        const result = await res.text();
+        if (result.includes('KATA_KUNCI_SUKSES')) loadDashboard();
+        else alert('Gagal: ' + result.replace('KATA_KUNCI_GAGAL: ', ''));
+      } catch (err) {
+        alert('Terjadi kesalahan: ' + err.message);
+      }
+    };
 
     // ==========================================
     // MODAL HAPUS USER

@@ -60,7 +60,9 @@ function riwayat(aksi: string, isi: Record<string, string>, data: DataSheets, ak
     case 'tambah_user':
       return log('anggota', `menambah anggota ${isi.nama}`);
     case 'update_user_kelompok':
-      return log('anggota', `mengubah data anggota ${orang()}`);
+      return log('anggota', String(isi.status_anggota ?? '').trim()
+        ? `mengubah data/status anggota ${orang()} (status: ${String(isi.status_anggota).trim().slice(0, 20)})`
+        : `mengubah data anggota ${orang()}`);
     case 'hapus_user_kelompok':
       return log('anggota', `menghapus anggota ${orang()}`);
     case 'tambah_jadwal_kegiatan':
@@ -142,6 +144,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       if (!kelompok) return gagal('Kelompok akunmu belum diisi', 403);
       if (aksi === 'tambah_user') isi.kelompok = kelompok;
       else isi.ketua_kelompok = kelompok;
+    }
+    // Status anggota pengurus (Ketua, Sekretaris, dst.) hanya boleh diubah pengurus inti
+    if (aksi === 'update_user_kelompok' && String(isi.status_anggota ?? '').trim() && !punya(akun, INTI)) {
+      const sasaran = data.users.find((u) => idDari(u) === String(isi.user_id ?? '').trim());
+      const lama = String(sasaran?.Status_Anggota ?? '').trim() || 'Aktif';
+      const baru = String(isi.status_anggota).trim();
+      if (sasaran && baru.toLowerCase() !== lama.toLowerCase() && (punya(sasaran, [...PENGURUS, PENEROBOS]) || aksesDari(sasaran).length)) {
+        return gagal('Status pengurus hanya bisa diubah Ketua Umum atau Wakil Ketua', 403);
+      }
     }
     // Pengurus tidak boleh dihapus dari panel Ketua
     if (aksi === 'hapus_user_kelompok') {
