@@ -35,6 +35,10 @@ export const bisaPanel = (a: Akun, panel: Panel) =>
 export const punyaPanel = (a: Akun) => PANEL.some((p) => bisaPanel(a, p.kunci));
 /** Memeriksa RAB proposal: jabatan Bendahara atau diberi akses Panel Bendahara (pengurus inti lain tidak) */
 export const cekRab = (a: Akun) => punya(a, ['Bendahara']) || aksesDari(a).includes('bendahara');
+/** Meng-ACC, mengembalikan, menolak, dan mengubah RAB proposal: Ketua Umum atau Wakil Ketua */
+export const cekAcc = (a: Akun) => punya(a, ['Ketua Umum', 'Wakil Ketua']);
+/** Jabatan yang dicantumkan saat ACC (Ketua Umum didahulukan kalau rangkap) */
+export const jabatanAcc = (a: Akun) => (punya(a, ['Ketua Umum']) ? 'Ketua Umum' : 'Wakil Ketua');
 /** Rekap siapa saja yang boleh dilihat: semua orang, kelompoknya (Ketua), atau dirinya sendiri */
 export const lingkupRekap = (a: Akun): 'semua' | 'kelompok' | 'sendiri' =>
   bisaPanel(a, 'rekap') ? 'semua' : punya(a, ['Ketua']) && String(a.Kelompok || a.kelompok || '').trim() ? 'kelompok' : 'sendiri';

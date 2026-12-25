@@ -2,13 +2,14 @@
 import AppLayout from '../layouts/AppLayout.astro';
 import { waktuMulai, labelWaktu, type Kegiatan } from '../lib/pengingat';
 
-import { bisaPanel, cekRab, jagaHalaman, punya } from '../lib/sesi';
+import { bisaPanel, cekAcc, cekRab, jagaHalaman } from '../lib/sesi';
 
 const sesi = await jagaHalaman(Astro.cookies);
 if (sesi instanceof Response) return sesi;
 const nama = Astro.url.searchParams.get('nama') || '';
 const boleh = bisaPanel(sesi.akun, 'proposal') || bisaPanel(sesi.akun, 'bendahara');
-const izin = { boleh, ketum: punya(sesi.akun, ['Ketua Umum']), bendahara: cekRab(sesi.akun) };
+// acc = Ketua Umum atau Wakil Ketua (ACC, kembalikan, tolak, ubah RAB)
+const izin = { boleh, acc: cekAcc(sesi.akun), bendahara: cekRab(sesi.akun) };
 
 // Agenda dari Sekretaris, untuk mengisi proposal secara otomatis
 let agenda: { id: string; label: string; data: string }[] = [];
@@ -50,7 +51,7 @@ try {
   nama={nama}
   width="lg"
   heading="Proposal Kegiatan"
-  subheading="Isi form di bawah, cek pratinjaunya, lalu cetak atau simpan sebagai PDF."
+  subheading="Isi form di bawah, cek pratinjaunya, cetak atau simpan sebagai PDF, lalu ajukan."
 >
   <Fragment slot="hero-actions">
     <button type="button" class="btn btn-secondary" onclick="history.back()">← Kembali</button>
@@ -86,7 +87,7 @@ try {
       <div class="card-header">
         <div>
           <h2 class="section-title">Persetujuan online</h2>
-          <p class="section-desc">Diajukan → diperiksa Bendahara → di-ACC Ketua Umum. Ketua Umum bisa mengubah RAB dan mencetak.</p>
+          <p class="section-desc">Diajukan → diperiksa Bendahara → di-ACC Ketua Umum atau Wakil Ketua. Semua pengurus bisa melihat dan mencetak PDF. Ketua Umum dan Wakil Ketua juga bisa mengubah RAB.</p>
         </div>
         <button type="button" id="prMuat" class="btn btn-secondary btn-sm">↻ Muat ulang</button>
       </div>
@@ -182,10 +183,27 @@ try {
         <button type="button" id="prCetakBawah" class="btn btn-primary btn-sm">🖨️ Cetak / Simpan PDF</button>
       </div>
       <div class="card-body">
-        <p class="form-hint mb-3" data-cetak-info>Di jendela cetak pilih <b>Save as PDF</b>, ukuran <b>A4</b>, dan matikan <b>Headers and footers</b>.</p>
+        <p class="form-hint mb-3" data-cetak-info>Boleh dicetak atau disimpan PDF sebelum diajukan. Di jendela cetak pilih <b>Save as PDF</b>, ukuran <b>A4</b>, dan matikan <b>Headers and footers</b>.</p>
         <div id="prPratinjau" class="pratinjau overflow-x-auto rounded-xl bg-slate-200 p-2 sm:p-4 dark:bg-slate-800"><div id="prKertas" class="kertas"></div></div>
       </div>
     </section>
+  </div>
+
+  <!-- LIHAT PROPOSAL (baca saja) -->
+  <div id="prLihat" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="prLihatJudul">
+    <div class="modal-panel sm:max-w-4xl">
+      <div class="modal-header">
+        <div class="min-w-0">
+          <h3 id="prLihatJudul" class="modal-title truncate"></h3>
+          <p id="prLihatInfo" class="section-desc"></p>
+        </div>
+        <button type="button" id="prLihatTutup" class="icon-btn-sm shrink-0" aria-label="Tutup">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="prLihatBox" class="pratinjau overflow-x-auto rounded-xl bg-slate-200 p-2 sm:p-4 dark:bg-slate-800"><div id="prLihatKertas" class="kertas"></div></div>
+      </div>
+      <div id="prLihatAksi" class="modal-footer flex-wrap"></div>
+    </div>
   </div>
 </AppLayout>
 
@@ -236,7 +254,7 @@ try {
 
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 
-  const izin: { boleh: boolean; ketum: boolean; bendahara: boolean } = JSON.parse($('#prApp').dataset.izin!);
+  const izin: { boleh: boolean; acc: boolean; bendahara: boolean } = JSON.parse($('#prApp').dataset.izin!);
   const boleh = izin.boleh;
   $(boleh ? '#prApp' : '#prTanpaAkses').classList.remove('hidden');
 
@@ -373,7 +391,7 @@ try {
   const terisi = (rows: Baris[], kunci: string[]) => (rows || []).filter((r) => kunci.some((k) => String(r[k] || '').trim()));
   const paragraf = (s: string) => String(s || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p class="par">${esc(p)}</p>`).join('');
 
-  function gambar() {
+  function htmlKertas(d: Draf): string {
     const bagian: [string, string][] = [];
     const tambah = (judul: string, html: string) => html && bagian.push([judul, html]);
 
@@ -425,7 +443,7 @@ try {
         : '';
     };
 
-    $('#prKertas').innerHTML =
+    return (
       `<div class="sampul">PROPOSAL KEGIATAN\n${esc(d.judul)}<svg viewBox="0 0 90 150" preserveAspectRatio="none" aria-hidden="true"><path d="M20 12 21 133M45 0l2 150M70 13l1 120" stroke="#000" stroke-width=".7" fill="none"/></svg></div>` +
       `<div class="arab">السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ</div>` +
       bagian.map(([judul, html], i) => `<h3><span>${romawi[i]}.</span><span>${esc(judul)}</span></h3><div class="isi">${html}</div>`).join('') +
@@ -433,8 +451,12 @@ try {
       `<div class="blok-ttd"><p style="text-align:right">${esc([d.kota, tgl(d.tglSurat)].filter(Boolean).join(', '))}</p>` +
       ttd('Mengetahui', d.mengetahui) +
       ttd('Menyetujui', d.menyetujui) +
-      capSetuju() +
-      '</div>';
+      capSetuju(d) +
+      '</div>'
+    );
+  }
+  function gambar() {
+    $('#prKertas').innerHTML = htmlKertas(d);
   }
 
   // ---------- Persetujuan online ----------
@@ -442,15 +464,15 @@ try {
   const isiDraf = (x: Draf) => JSON.stringify(Object.fromEntries(ISI.map((k) => [k, x[k]])));
   const waktuSingkat = (s: string) => (s ? new Date(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
-  function capSetuju() {
-    const p = d.persetujuan;
-    if (!p || p.sidik !== isiDraf(d)) return '';
-    const orang = [['Diperiksa Bendahara', p.Bendahara_Nama, p.Bendahara_Waktu], ['Disetujui Ketua Umum', p.Ketua_Nama, p.Ketua_Waktu]].filter((x) => x[1]);
+  function capSetuju(x: Draf) {
+    const p = x.persetujuan;
+    if (!p || p.sidik !== isiDraf(x)) return '';
+    const orang = [['Diperiksa Bendahara', p.Bendahara_Nama, p.Bendahara_Waktu], ['Di-ACC', p.Ketua_Nama, p.Ketua_Waktu]].filter((x) => x[1]);
     if (!orang.length) return '';
     return `<div class="blok-ttd" style="margin-top:14pt;font-size:10pt">${orang.map(([ket, nm, w]) => `<p>✔ ${ket} secara online: ${esc(nm)}, ${waktuSingkat(w)}</p>`).join('')}</div>`;
   }
 
-  const ketuaUmum = izin.ketum;
+  const bisaAcc = izin.acc;
   const bendahara = izin.bendahara;
 
   function pesan(ok: boolean, teks: string) {
@@ -498,11 +520,11 @@ try {
     const [warna, label] = STATUS[p.Status] || ['badge-slate', p.Status];
     kotak.innerHTML =
       `<div class="flex items-start justify-between gap-2"><b class="min-w-0">${esc(p.Judul)}</b><span class="badge ${warna}">${esc(label)}</span></div>` +
-      `<div class="text-xs text-slate-500 dark:text-slate-400">${esc(p.Pengaju_Nama)} • ${waktuSingkat(p.Diubah)}${p.Total ? ' • ' + esc(p.Total) : ''}<br>Bendahara: ${p.Bendahara_Nama ? '✅' : '⏳'} • Ketua Umum: ${p.Ketua_Nama ? '✅' : '⏳'}${p.Catatan ? '<br>Catatan — ' + esc(p.Catatan) : ''}</div>`;
+      `<div class="text-xs text-slate-500 dark:text-slate-400">${esc(p.Pengaju_Nama)} • ${waktuSingkat(p.Diubah)}${p.Total ? ' • ' + esc(p.Total) : ''}<br>Bendahara: ${p.Bendahara_Nama ? '✅' : '⏳'} • ACC Ketua/Wakil: ${p.Ketua_Nama ? '✅ ' + esc(p.Ketua_Nama) : '⏳'}${p.Catatan ? '<br>Catatan — ' + esc(p.Catatan) : ''}</div>`;
     const aksi = document.createElement('div');
     aksi.className = 'flex flex-wrap gap-2';
-    aksi.append(tombol('👁️ Buka', 'btn btn-secondary btn-sm', () => buka(p)));
-    if (ketuaUmum) {
+    aksi.append(tombol('👁️ Lihat', 'btn btn-primary btn-sm', () => lihat(p)), tombol('✏️ Buka di form', 'btn btn-secondary btn-sm', () => buka(p)));
+    if (bisaAcc) {
       if (p.Status === 'Diperiksa') aksi.append(tombol('✅ ACC', 'btn btn-success btn-sm', () => putuskan(p, 'setuju')));
       if (p.Status !== 'Ditolak') {
         aksi.append(tombol('💰 Ubah RAB', 'btn btn-secondary btn-sm', () => ubahRab(p, kotak)));
@@ -523,7 +545,7 @@ try {
     return kotak;
   }
 
-  // Ketua Umum mengubah anggaran langsung di kartu proposal (status tidak diulang)
+  // Ketua Umum / Wakil Ketua mengubah anggaran langsung di kartu proposal (status tidak diulang)
   async function ubahRab(p: any, kotak: HTMLElement) {
     const lama = kotak.querySelector('[data-ubah-rab]');
     if (lama) return void lama.remove();
@@ -583,19 +605,71 @@ try {
     pesan(true, 'Proposal dibuka. Lihat isinya di bagian Pratinjau.');
   }
 
-  async function putuskan(p: any, keputusan: string) {
+  // Lihat proposal yang sudah diajukan tanpa menyentuh draf di perangkat ini (baca saja, bisa dicetak)
+  const lihatModal = $('#prLihat');
+  const lihatTerbuka = () => !lihatModal.classList.contains('hidden');
+  function tutupLihat() {
+    lihatModal.classList.add('hidden');
+    lihatModal.classList.remove('flex');
+  }
+  async function lihat(p: any) {
+    const h = await api('ambil', { id: p.ID });
+    if (!h) return;
+    let isi: Record<string, any>;
+    try {
+      isi = JSON.parse(h.proposal.Data_JSON);
+    } catch {
+      return pesan(false, 'Data proposal rusak.');
+    }
+    const x: Draf = { ...drafBaru(), ...isi };
+    x.anggaran = rapikanRab(x.anggaran);
+    x.persetujuan = { ...h.proposal, Data_JSON: '', sidik: isiDraf(x) };
+    const pr = h.proposal;
+    const [, label] = STATUS[pr.Status] || ['', pr.Status];
+    $('#prLihatJudul').textContent = String(pr.Judul || '').replace(/\s+/g, ' ');
+    $('#prLihatInfo').textContent = `${label} • diajukan ${pr.Pengaju_Nama}${pr.Diubah ? ', ' + waktuSingkat(pr.Diubah) : ''}`;
+    $('#prLihatKertas').innerHTML = htmlKertas(x);
+    const aksi = $('#prLihatAksi');
+    aksi.replaceChildren(tombol('🖨️ Cetak / Simpan PDF', 'btn btn-primary flex-1', () => window.print()));
+    const selesai = async (k: string) => { if (await putuskan(pr, k)) tutupLihat(); };
+    if (bisaAcc) {
+      if (pr.Status === 'Diperiksa') aksi.append(tombol('✅ ACC', 'btn btn-success flex-1', () => selesai('setuju')));
+      if (pr.Status !== 'Ditolak') {
+        aksi.append(
+          tombol('✏️ Kembalikan', 'btn btn-warning flex-1', () => selesai('revisi')),
+          tombol('❌ Tolak', 'btn btn-danger-soft flex-1', () => selesai('tolak')),
+        );
+      }
+    }
+    if (pr.Catatan) {
+      const c = document.createElement('p');
+      c.className = 'w-full text-xs text-slate-500 dark:text-slate-400';
+      c.textContent = 'Catatan — ' + pr.Catatan;
+      aksi.append(c);
+    }
+    lihatModal.classList.remove('hidden');
+    lihatModal.classList.add('flex');
+    $('#prLihatBox').scrollTop = 0;
+    lihatModal.querySelector('.modal-panel')!.scrollTop = 0;
+  }
+  $('#prLihatTutup').addEventListener('click', tutupLihat);
+  lihatModal.addEventListener('click', (e) => { if (e.target === lihatModal) tutupLihat(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lihatTerbuka()) tutupLihat(); });
+
+  async function putuskan(p: any, keputusan: string): Promise<boolean> {
     let catatan = '';
     if (keputusan === 'setuju') {
-      if (!confirm(`ACC proposal "${p.Judul}"?`)) return;
+      if (!confirm(`ACC proposal "${p.Judul}"?`)) return false;
     } else {
       const t = prompt(keputusan === 'revisi' ? 'Apa yang perlu direvisi?' : 'Alasan ditolak:');
-      if (t === null) return;
+      if (t === null) return false;
       catatan = t;
     }
     const h = await api('putuskan', { id: p.ID, versi: p.Diubah, sebagai: 'ketua', keputusan, catatan });
-    if (!h) return;
+    if (!h) return false;
     await muatDaftar();
     pesan(true, `Tersimpan. Status: ${STATUS[h.status]?.[1] || h.status}.`);
+    return true;
   }
 
   $('#prAjukan').addEventListener('click', async (e) => {
@@ -691,13 +765,10 @@ try {
     document.getElementById('prCetak')?.remove();
     const wadah = document.createElement('div');
     wadah.id = 'prCetak';
-    if (ketuaUmum) {
-      const salinan = $('#prKertas').cloneNode(true) as HTMLElement;
-      salinan.removeAttribute('id');
-      wadah.append(salinan);
-    } else {
-      wadah.textContent = 'Proposal hanya bisa dicetak oleh Ketua Umum.';
-    }
+    // Yang dicetak: proposal yang sedang dilihat (kalau jendela Lihat terbuka), kalau tidak pratinjau draf
+    const salinan = $(lihatTerbuka() ? '#prLihatKertas' : '#prKertas').cloneNode(true) as HTMLElement;
+    salinan.removeAttribute('id');
+    wadah.append(salinan);
     document.body.append(wadah);
     document.body.classList.add('cetak-proposal');
   });
@@ -708,18 +779,14 @@ try {
   ['#prCetakAtas', '#prCetakBawah'].forEach((s) => $(s)?.addEventListener('click', () => window.print()));
 
   if (boleh) {
-    if (!ketuaUmum) {
-      $('#prCetakAtas').remove();
-      $('#prCetakBawah').remove();
-      $('[data-cetak-info]').textContent = 'Cetak / simpan PDF hanya bisa dilakukan Ketua Umum setelah proposal di-ACC.';
-    }
     isiForm();
     muatDaftar();
   }
 
   // 544px = lebar minimum kertas (34rem); ditambah jarak tepi kotak pratinjau
-  const pratinjau = document.getElementById('prPratinjau')!;
-  new ResizeObserver(([e]) => {
-    if (e.contentRect.width) pratinjau.style.setProperty('--skala', String(Math.min(1, e.contentRect.width / 544)));
-  }).observe(pratinjau);
+  for (const kotak of [document.getElementById('prPratinjau')!, document.getElementById('prLihatBox')!]) {
+    new ResizeObserver(([e]) => {
+      if (e.contentRect.width) kotak.style.setProperty('--skala', String(Math.min(1, e.contentRect.width / 544)));
+    }).observe(kotak);
+  }
 </script>
